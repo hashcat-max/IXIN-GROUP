@@ -69,7 +69,10 @@ jobs:
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
           sudo apt-get update -q
           sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends \
-            qemu-system-x86 qemu-utils ovmf ovmf-ia32 seabios ipxe-qemu imagemagick tesseract-ocr tesseract-ocr-fra
+            qemu-system-x86 qemu-utils ovmf seabios ipxe-qemu imagemagick tesseract-ocr tesseract-ocr-fra zstd
+          # Firmware UEFI 32 bits : absent d'Ubuntu, pris dans le paquet d'Arch Linux
+          curl -fsSL --retry 5 https://archlinux.org/packages/extra/any/edk2-ovmf/download/ | sudo tar --zstd -xf - -C / usr/share/edk2/ia32
+          ls /usr/share/edk2/ia32
           sudo mkdir -p /mnt/ixin && sudo chown "$USER" /mnt/ixin
           df -h / /mnt
       - name: ISO construite par ce workflow
