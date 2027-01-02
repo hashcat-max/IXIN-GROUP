@@ -1070,14 +1070,11 @@ namespace IxinSetup
             var col = Theme.Column();
             col.Controls.Add(Theme.Label("Comment voulez-vous utiliser IXIN OS ?", Theme.Title));
             col.Controls.Add(ModeCard("À côté de Windows (recommandé)",
-                "IXIN OS s'installe sur une partie libre du disque. Au démarrage du PC, un menu permet de choisir IXIN OS ou Windows. " +
-                "Toute la puissance du PC : idéal pour les jeux et l'usage de tous les jours.", ShowChecks, true));
+                "Sans clé USB. Au démarrage du PC, un menu propose IXIN OS ou Windows. Idéal pour les jeux.", ShowChecks, true));
             col.Controls.Add(ModeCard("Dans une fenêtre de Windows (machine virtuelle)",
-                "Le plus simple pour essayer : rien n'est modifié sur le disque ni au démarrage du PC, pas de Secure Boot à désactiver. " +
-                "IXIN OS s'ouvre comme une application, depuis une icône du bureau. Plus lent, et sans les jeux exigeants.", ShowVmChecks, false));
+                "Pour essayer : rien n'est modifié sur le disque. Plus lent, sans les jeux exigeants.", ShowVmChecks, false));
             col.Controls.Add(ModeCard("Créer une clé USB d'installation",
-                "Pour installer IXIN OS sur un autre PC, sur tout le disque, ou sur un vieux PC (BIOS). IXIN OS Setup télécharge IXIN OS, " +
-                "le copie sur la clé et la vérifie : aucun autre logiciel n'est nécessaire.", ShowUsb, false, "Créer une clé USB"));
+                "Pour un autre PC, un vieux PC, ou pour remplacer Windows. Aucun autre logiciel nécessaire.", ShowUsb, false, "Créer une clé USB"));
             ShowPage(col, Action("Quitter", Close), Action("Aide", () => Open(HelpUrl)));
         }
 
@@ -1086,7 +1083,8 @@ namespace IxinSetup
             var card = new FlowLayoutPanel
             {
                 FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoSize = true,
-                Padding = new Padding(16, 12, 16, 12), Margin = new Padding(0, 8, 0, 4), BackColor = Theme.Card, Cursor = Cursors.Hand,
+                Padding = new Padding(16, 8, 16, 8), Margin = new Padding(0, 6, 0, 3), BackColor = Theme.Card, Cursor = Cursors.Hand,
+                MinimumSize = new Size(690, 0),
             };
             var t = Theme.Label(title, Theme.Subtitle, primary ? Theme.Accent : Theme.Text);
             var d = Theme.Label(text, null, Theme.Muted);
