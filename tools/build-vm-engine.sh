@@ -67,7 +67,12 @@ EOF
 echo "$version" > "$STAGE/VERSION"
 
 # Vérifications : le moteur démarre et connaît l'accélération de Windows
-"$STAGE/qemu-system-x86_64.exe" -version || { echo "Le moteur ne démarre pas (code $?)" >&2; ls "$STAGE" >&2; exit 1; }
+"$STAGE/qemu-system-x86_64.exe" -version || { echo "Le moteur ne démarre pas (code $?)" >&2
+  # Bibliothèques demandées mais introuvables, ici et dans Windows
+  for f in "$STAGE"/*.exe "$STAGE"/*.dll; do objdump -p "$f"; done | tr -d '\r' | sed -n 's/^[[:space:]]*DLL Name: *//p' | sort -fu |
+    while read -r d; do [ -e "$STAGE/$d" ] || [ -e "$(cygpath -S)/$d" ] || [[ "$d" == api-ms-* ]] || echo "manquante : $d" >&2; done
+  "$PREFIX/bin/qemu-system-x86_64.exe" -version >/dev/null 2>&1 && echo "QEMU de MSYS2 démarre à sa place d'origine" >&2
+  exit 1; }
 "$STAGE/qemu-system-x86_64.exe" -accel help | tee "$STAGE/accel.txt"
 grep -qx whpx "$STAGE/accel.txt" || { echo "WHPX absent de ce QEMU" >&2; exit 1; }
 rm "$STAGE/accel.txt"

@@ -59,7 +59,19 @@ jobs:
           update: true
           install: zip
       - name: Assembler le moteur (QEMU de MSYS2, réduit au nécessaire)
+        id: engine
+        continue-on-error: true
         run: tools/build-vm-engine.sh "$(cygpath -u "$RUNNER_TEMP")/vm-engine"
+      - name: Repli sur le moteur de la dernière version publiée (QEMU de MSYS2 momentanément cassé)
+        if: steps.engine.outcome == 'failure'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          D="$(cygpath -u "$RUNNER_TEMP")/vm-engine"; rm -rf "$D"; mkdir -p "$D"; cd "$D"
+          gh release download --repo "$GITHUB_REPOSITORY" --pattern 'ixin-vm-engine-win64.zip*'
+          sha256sum -c ixin-vm-engine-win64.zip.sha256
+          echo "::warning::Moteur de la machine virtuelle repris de la version précédente"
       - uses: actions/upload-artifact@v4
         with:
           name: ixin-vm-engine
