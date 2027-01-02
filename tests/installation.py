@@ -102,7 +102,7 @@ class Machine:
             cmd += ["-device", "usb-ehci,id=ehci"]
         cmd += ["-device", "usb-tablet,bus=usb.0"]
         drive = f"file={self.disk},if=none,id=hd,format=qcow2,cache=unsafe,discard=unmap"
-        dev = {"nvme": "nvme,serial=ixin,drive=hd", "sata": "ide-hd,drive=hd", "ide": "ide-hd,drive=hd",
+        dev = {"nvme": "nvme,serial=ixin,drive=hd", "sata": "ide-hd,bus=ide.0,drive=hd", "ide": "ide-hd,bus=ide.0,drive=hd",
                "virtio": "virtio-blk-pci,drive=hd", "scsi": "scsi-hd,drive=hd",
                "emmc": "sd-card,drive=hd"}[a.disque]
         if a.disque == "scsi":
@@ -114,7 +114,7 @@ class Machine:
         if media:
             cmd += ["-drive", f"file={a.iso},if=none,id=cle,format=raw,media={'cdrom' if a.support == 'dvd' else 'disk'},readonly=on"]
             if a.support == "dvd":
-                cmd += ["-device", "ide-cd,drive=cle,bootindex=1"]
+                cmd += ["-device", "ide-cd,bus=ide.1,drive=cle,bootindex=1"]
             else:
                 cmd += ["-device", f"usb-storage,drive=cle,bootindex=1,removable=on,bus={'ehci' if old else 'usb'}.0"]
         self.log("PC virtuel : " + " ".join(cmd))
@@ -234,7 +234,11 @@ class Machine:
             for down in (True, False):
                 self.cmd("input-send-event", events=[{"type": "btn", "data": {"down": down, "button": "left"}}])
                 time.sleep(0.08)
-        time.sleep(0.6)
+        # Pointeur rangé sur le bord droit : il cacherait le texte à lire ensuite
+        time.sleep(0.3)
+        self.cmd("input-send-event", events=[{"type": "abs", "data": {"axis": "x", "value": 32700}},
+                                             {"type": "abs", "data": {"axis": "y", "value": 16000}}])
+        time.sleep(0.4)
 
     def click_text(self, pattern, seconds, what):
         x, y, *_ = self.wait_text(pattern, seconds, what)
@@ -355,7 +359,7 @@ class Machine:
             self.log("support d'installation " + ("encore monté" if code == 0 else "libéré (clé retirable)"))
 
     def next(self):
-        self.click_text(r"^\W*suivant\W*$", 60, "Suivant")
+        self.click_text(r"^\W*su.{2,3}ant\W*$", 60, "Suivant")
         time.sleep(2)
 
     def install(self):
