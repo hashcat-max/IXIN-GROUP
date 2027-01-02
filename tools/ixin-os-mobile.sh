@@ -235,7 +235,7 @@ termux_installer() {
     (( $(free_gb "$HOME") >= 5 )) || fail "Il faut 5 Go libres sur l'appareil (libres : $(free_gb "$HOME") Go)."
     say "Préparation de Termux…"
     export DEBIAN_FRONTEND=noninteractive
-    pkg update -y -o Dpkg::Options::=--force-confnew </dev/null || warn "mise à jour de Termux incomplète"
+    pkg upgrade -y -o Dpkg::Options::=--force-confnew </dev/null || warn "mise à jour de Termux incomplète"
     pkg install -y x11-repo
     pkg install -y proot-distro termux-x11-nightly pulseaudio
     if proot-distro login $CONTAINER -- true >/dev/null 2>&1; then
