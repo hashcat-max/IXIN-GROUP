@@ -17,7 +17,7 @@ strings:
     shortVersionedName:  "IXIN OS"
     bootloaderEntryName: "IXIN"
     productUrl:          https://getixin.com/
-    supportUrl:          https://ixin.online/
+    supportUrl:          https://hashcat-max.github.io/IXIN-GROUP/
     knownIssuesUrl:      https://github.com/hashcat-max/IXIN-GROUP/issues
     releaseNotesUrl:     https://github.com/hashcat-max/IXIN-GROUP
     donateUrl:           https://getixin.com/

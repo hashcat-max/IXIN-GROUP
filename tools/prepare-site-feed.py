@@ -25,8 +25,12 @@ REPOSITORY = os.environ.get("GITHUB_REPOSITORY", "hashcat-max/IXIN-GROUP")
 PAGES = "https://{}.github.io/{}".format(*REPOSITORY.split("/", 1))
 RAW = f"https://raw.githubusercontent.com/{REPOSITORY}/HEAD"
 GUIDES = [
+    ("GUIDES.md", "Installer IXIN OS : quel guide pour moi ?"),
     ("INSTALLATION-WINDOWS.md", "Installer IXIN OS depuis Windows (sans clé USB)"),
     ("INSTALLATION-CLE-USB.md", "Installer IXIN OS avec une clé USB (guide pour débutants)"),
+    ("INSTALLATION-MACHINE-VIRTUELLE.md", "IXIN OS dans une fenêtre (machine virtuelle)"),
+    ("INSTALLATION-CHROMEBOOK.md", "IXIN OS sur un Chromebook"),
+    ("INSTALLATION-TABLETTE-TELEPHONE.md", "IXIN OS sur une tablette ou un téléphone Android"),
     ("MISES-A-JOUR.md", "Mises à jour d'IXIN OS (IXIN Update)"),
     ("CONTEXTE-IXIN-OS.md", "Présentation complète d'IXIN OS (fiche de référence)"),
 ]
@@ -99,6 +103,7 @@ def main(site):
                      "github": f"https://github.com/{REPOSITORY}/blob/HEAD/docs/{name}"})
     # Lanceur « IXIN OS dans une fenêtre » pour Linux, à une adresse stable
     shutil.copy(os.path.join(ROOT, "tools", "ixin-os-vm.sh"), os.path.join(out, "ixin-os-vm.sh"))
+    shutil.copy(os.path.join(ROOT, "tools", "ixin-os-cle-usb.sh"), os.path.join(out, "ixin-os-cle-usb.sh"))
     # IXIN OS Mobile (Chromebook, Android) : le script et les images qu'il télécharge
     shutil.copy(os.path.join(ROOT, "tools", "ixin-os-mobile.sh"), os.path.join(out, "ixin-os-mobile.sh"))
     os.makedirs(os.path.join(out, "mobile"))
@@ -133,6 +138,12 @@ def main(site):
                 "command": f"curl -fsSLO {PAGES}/site/ixin-os-vm.sh && bash ixin-os-vm.sh",
                 "for": "Linux (Ubuntu, Debian, Mint, Fedora, Arch, openSUSE…) : IXIN OS dans une fenêtre, "
                        "tout est installé et configuré automatiquement",
+            },
+            "usb": {
+                "name": "ixin-os-cle-usb.sh",
+                "url": f"{PAGES}/site/ixin-os-cle-usb.sh",
+                "command": f"curl -fsSLO {PAGES}/site/ixin-os-cle-usb.sh && bash ixin-os-cle-usb.sh",
+                "for": "macOS et Linux : crée la clé USB d'installation (sous Windows : IXIN OS Setup, « Créer une clé USB »)",
             },
             "mobile": {
                 "name": "ixin-os-mobile.sh",

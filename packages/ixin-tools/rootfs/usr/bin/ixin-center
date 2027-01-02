@@ -367,7 +367,7 @@ class Center(QMainWindow):
         btns += [
             button("⟳  Mises à jour du système", self.show_updates),
             button("🌐  getixin.com", lambda: QDesktopServices.openUrl(QUrl("https://getixin.com"))),
-            button("💬  ixin.online", lambda: QDesktopServices.openUrl(QUrl("https://ixin.online"))),
+            button("📖  Guides et aide", lambda: QDesktopServices.openUrl(QUrl("https://hashcat-max.github.io/IXIN-GROUP/"))),
         ]
         v.addWidget(grid(btns))
         v.addStretch(1)

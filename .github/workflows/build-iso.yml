@@ -7,6 +7,10 @@ on:
         description: "Publier l'ISO dans une Release GitHub"
         type: boolean
         default: true
+      sans_essais:
+        description: "Ne pas essayer l'installation avant de publier (déconseillé)"
+        type: boolean
+        default: false
       allow_unsigned:
         description: "Test uniquement : construire sans clé de signature (IXIN Update n'acceptera pas les mises à jour IXIN)"
         type: boolean
@@ -64,6 +68,37 @@ jobs:
           sudo chown -R "$USER" /mnt/ixin/out
           ls -lh /mnt/ixin/out
 
+      - uses: actions/upload-artifact@v4
+        with:
+          name: iso
+          path: /mnt/ixin/out
+          compression-level: 0
+          retention-days: 2
+
+  essais:
+    # Installation complète sur huit types de PC : rien n'est publié si un seul échoue
+    needs: iso
+    if: ${{ !inputs.sans_essais }}
+    uses: ./.github/workflows/test-installation.yml
+    with:
+      artefact: iso
+
+  publier:
+    needs: [iso, essais]
+    if: ${{ !cancelled() && needs.iso.result == 'success' && (needs.essais.result == 'success' || needs.essais.result == 'skipped') && (startsWith(github.ref, 'refs/tags/') || inputs.release) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Préparer l'espace
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc
+          sudo mkdir -p /mnt/ixin/out && sudo chown -R "$USER" /mnt/ixin
+      - uses: actions/download-artifact@v4
+        with:
+          name: iso
+          path: /mnt/ixin/out
+
       - name: Découper l'ISO (limite GitHub de 2 Go par fichier)
         run: |
           cd /mnt/ixin/out
@@ -73,21 +108,18 @@ jobs:
           ls -lh
 
       - name: Récupérer IXIN-OS-Setup.exe
-        if: startsWith(github.ref, 'refs/tags/') || inputs.release
         uses: actions/download-artifact@v4
         with:
           name: ixin-os-setup
           path: /mnt/ixin/out
 
       - name: Récupérer le moteur de la machine virtuelle IXIN
-        if: startsWith(github.ref, 'refs/tags/') || inputs.release
         uses: actions/download-artifact@v4
         with:
           name: ixin-vm-engine
           path: /mnt/ixin/out
 
       - name: Publier la Release
-        if: startsWith(github.ref, 'refs/tags/') || inputs.release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -113,8 +145,11 @@ jobs:
           (ou téléchargez **ixin-os-vm.sh** ci-dessous). Sous Windows, IXIN OS Setup propose la même chose.
 
           ### Clé USB, machine virtuelle ou disque entier
-          Le plus simple : téléchargez l'ISO en un seul fichier sur https://os.ixin.online/telecharger et suivez le
-          guide pas à pas : https://github.com/${GITHUB_REPOSITORY}/blob/HEAD/docs/INSTALLATION-CLE-USB.md
+          Le plus simple : **IXIN OS Setup** (Windows) crée la clé USB tout seul, « Créer une clé USB ». Sous macOS et Linux :
+          \`\`\`
+          curl -fsSLO https://hashcat-max.github.io/IXIN-GROUP/site/ixin-os-cle-usb.sh && bash ixin-os-cle-usb.sh
+          \`\`\`
+          Guides pour tous les appareils (PC, Chromebook, tablette, téléphone) : https://hashcat-max.github.io/IXIN-GROUP/
 
           Ici, l'ISO est découpée en morceaux de 1,9 Go (limite GitHub). Pour la reconstituer :
 
@@ -135,12 +170,12 @@ jobs:
           NOTES
           gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --title "IXIN OS $TAG" --notes-file "$RUNNER_TEMP/notes.md" \
             "$ISO".part* "$ISO.sha256" IXIN-OS-Setup.exe ixin-vm-engine-win64.zip ixin-vm-engine-win64.zip.sha256 \
-            "$GITHUB_WORKSPACE/tools/ixin-os-vm.sh"
+            "$GITHUB_WORKSPACE/tools/ixin-os-vm.sh" "$GITHUB_WORKSPACE/tools/ixin-os-mobile.sh" "$GITHUB_WORKSPACE/tools/ixin-os-cle-usb.sh"
 
   site:
     # Flux du site os.ixin.online (nouvelle version, tailles, SHA-256) publié aussitôt la version créée
-    needs: iso
-    if: startsWith(github.ref, 'refs/tags/') || inputs.release
+    needs: publier
+    if: ${{ !cancelled() && needs.publier.result == 'success' }}
     uses: ./.github/workflows/publish-repo.yml
     secrets: inherit
     permissions:

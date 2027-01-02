@@ -6,3 +6,8 @@ theme=Breeze
 
 [Plugins]
 blurEnabled=true
+
+[Wayland]
+# Clavier à l'écran des tablettes et PC tactiles : apparaît quand on touche une zone de texte sans clavier
+InputMethod[$e]=/usr/share/applications/org.kde.plasma.keyboard.desktop
+VirtualKeyboardEnabled=true
