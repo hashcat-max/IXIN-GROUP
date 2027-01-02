@@ -147,11 +147,21 @@ souvent enregistrée sur votre compte Microsoft (**aka.ms/myrecoverykey**).
 
 ---
 
-## 5. Annuler
+## 5. Annuler : tout redevient comme avant
 
-Tant qu'IXIN OS n'est pas installé, relancez IXIN OS Setup et choisissez
-**« Annuler la préparation »** : la partition IXIN-SETUP, le menu de démarrage et les réglages
-sont retirés, et l'espace est rendu à Windows. En cas d'erreur ou d'annulation pendant la
+Vous pouvez changer d'avis **à tout moment** avant la fin de l'installation :
+
+| Où vous en êtes | Comment annuler |
+|---|---|
+| Dans le menu **IXIN OS Setup**, au redémarrage | choisissez **« Annuler l'installation et revenir à Windows »** |
+| Sur le bureau d'IXIN OS, ou dans l'installeur | fermez l'installeur, puis **« Annuler et revenir à Windows »** dans la fenêtre d'accueil (icône **« Installer IXIN OS »** si elle est fermée) |
+| De retour sous Windows | rouvrez IXIN OS Setup → **« Annuler la préparation »** |
+
+Dans les deux premiers cas, le PC redémarre sur Windows et IXIN OS Setup s'ouvre tout seul à l'ouverture de votre
+session : il supprime la partition d'installation et le menu de démarrage, et rend l'espace à Windows.
+*(Annulation depuis le menu ou l'installation : versions publiées après `build-2026.10.25-6`.)*
+
+Une fois l'installation d'IXIN OS **commencée** (barre de progression), Windows n'est toujours pas touché. En cas d'erreur ou d'annulation pendant la
 préparation, cette remise en état est automatique.
 
 ---
@@ -268,14 +278,11 @@ Le guide complet, pas à pas et pour débutants, est ici :
 **[Installer IXIN OS avec une clé USB](INSTALLATION-CLE-USB.md)**. En résumé :
 
 1. Il faut une **clé USB de 8 Go** ou plus : **tout son contenu sera effacé**.
-2. Téléchargez l'ISO en **un seul fichier** sur [os.ixin.online/telecharger](https://os.ixin.online/telecharger)
-   (sur la page des versions GitHub, elle est découpée en morceaux à recoller : voir le guide).
-3. Téléchargez **Rufus** (rufus.ie), branchez la clé, choisissez-la dans *Périphérique*, cliquez sur
-   *Sélection* pour choisir `ixin-os.iso`, puis *Démarrer*. Si Rufus demande un mode d'écriture,
-   choisissez **« Écrire en mode Image DD »**.
-4. Redémarrez le PC en appuyant sur la touche du **menu de démarrage** (F12 sur Dell et Lenovo, F9 sur HP,
+2. Ouvrez **IXIN OS Setup** sur n'importe quel PC Windows 10 ou 11 et choisissez **« Créer une clé USB »** : il
+   télécharge IXIN OS, le met sur la clé et la vérifie.
+3. Redémarrez le PC en appuyant sur la touche du **menu de démarrage** (F12 sur Dell et Lenovo, F9 sur HP,
    F8 sur Asus, F11 sur MSI, Échap ou F12 sur Acer) et choisissez la clé USB.
-5. IXIN OS démarre depuis la clé : double-cliquez sur **« Installer IXIN OS »**. À l'étape
+4. IXIN OS démarre depuis la clé : double-cliquez sur **« Installer IXIN OS »**. À l'étape
    « Partitions », **« Installer à côté »** réduit Windows pour faire de la place (glissez le séparateur
    pour choisir la taille), **« Effacer le disque »** remplace tout le contenu du disque choisi.
 

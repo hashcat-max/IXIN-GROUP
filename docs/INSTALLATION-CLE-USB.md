@@ -6,7 +6,8 @@ Ce guide est écrit pour quelqu'un qui n'a **jamais installé de système**. Il 
 > **Vous êtes sous Windows 10 ou 11 et vous voulez garder Windows ?** Il y a plus simple, sans clé USB :
 > **IXIN OS Setup** (`IXIN-OS-Setup.exe`) fait tout depuis Windows — voir le
 > [guide « Installer depuis Windows »](INSTALLATION-WINDOWS.md). Ce guide-ci est pour les autres cas :
-> PC sans Windows, IXIN OS sur tout le disque, vieux PC (BIOS), machine virtuelle, ou PC refusé par IXIN OS Setup.
+> PC sans Windows, IXIN OS sur tout le disque, vieux PC (BIOS), ou PC refusé par IXIN OS Setup.
+> Autre appareil (Chromebook, tablette, Mac…) : [quel guide pour moi ?](GUIDES.md)
 
 ---
 
@@ -29,73 +30,64 @@ Ce guide est écrit pour quelqu'un qui n'a **jamais installé de système**. Il 
 
 ## 2. Télécharger IXIN OS
 
-1. Allez sur **[os.ixin.online/telecharger](https://os.ixin.online/telecharger)**.
-2. Cliquez sur **« Télécharger l'ISO »**. Vous obtenez **un seul fichier** d'environ 5 Go dont le nom finit
-   par **`.iso`** (par exemple `ixin-os-2026.10.17-x86_64.iso`). Le téléchargement peut reprendre s'il est coupé.
-3. Laissez le fichier dans votre dossier **Téléchargements**.
+> **Le plus simple : sautez cette étape.** Les outils de l'étape 3 téléchargent IXIN OS, le vérifient et préparent la clé
+> tout seuls. Cette partie sert si vous voulez seulement le fichier **ISO** (VirtualBox, Ventoy, Rufus…).
 
-> Une **ISO** est une « image » : un fichier unique qui contient tout le système. On ne l'ouvre pas, on
-> la copie sur une clé USB avec un petit logiciel (étape 3).
+Une **ISO** est une « image » : un fichier unique qui contient tout le système. On ne l'ouvre pas, on la copie sur une
+clé USB. Elle pèse environ 5 Go, et GitHub, qui l'héberge gratuitement, la coupe en morceaux. Pour l'obtenir en **un seul
+fichier vérifié** :
 
-**Vérifier le fichier (facultatif, conseillé)** — pour être sûr qu'il n'est pas abîmé ou modifié.
-L'empreinte attendue (une longue suite de chiffres et de lettres, « SHA-256 ») est affichée sur la page de
-téléchargement.
-- **Windows** : clic droit sur le menu Démarrer → **Terminal** (ou PowerShell), puis tapez
-  `Get-FileHash $HOME\Downloads\ixin-os-*.iso` et appuyez sur Entrée. Comparez le résultat avec l'empreinte du site.
-- **macOS** : Terminal → `shasum -a 256 ~/Downloads/ixin-os-*.iso`
-- **Linux** : `sha256sum ~/Téléchargements/ixin-os-*.iso`
+- **macOS ou Linux** : dans un Terminal, `curl -fsSLO https://hashcat-max.github.io/IXIN-GROUP/site/ixin-os-cle-usb.sh && bash ixin-os-cle-usb.sh --iso`
+- **Windows** : téléchargez les fichiers `.part00`, `.part01`, `.part02`… sur la
+  [page de la dernière version](https://github.com/hashcat-max/IXIN-GROUP/releases/latest), dans le même dossier. Dans ce
+  dossier, clic droit → **Ouvrir dans le terminal**, puis collez :
 
-Si les deux empreintes sont différentes, supprimez le fichier et téléchargez-le de nouveau.
+  ```
+  cmd /c "copy /b ixin-os-*.iso.part* ixin-os.iso"
+  ```
 
-<details>
-<summary>Vous avez téléchargé l'ISO depuis GitHub, en plusieurs morceaux (<code>.part00</code>, <code>.part01</code>…) ?</summary>
-
-GitHub limite chaque fichier à 2 Go : l'ISO y est découpée. Il faut recoller les morceaux, dans l'ordre :
-- **Windows** (Terminal, dans le dossier Téléchargements) :
-  `cmd /c copy /b ixin-os-AAAA.MM.JJ-x86_64.iso.part00+ixin-os-AAAA.MM.JJ-x86_64.iso.part01+ixin-os-AAAA.MM.JJ-x86_64.iso.part02 ixin-os.iso`
-  (remplacez `AAAA.MM.JJ` par la date du fichier ; ajoutez les morceaux suivants s'il y en a plus) ;
-- **macOS / Linux** : `cat ixin-os-*.iso.part* > ixin-os.iso`
-
-Le plus simple reste le téléchargement en un seul fichier sur os.ixin.online.
-</details>
+  Vérification (facultative) : `Get-FileHash ixin-os.iso` doit donner la même suite de chiffres et de lettres que le
+  fichier `.sha256` de la même page.
 
 ---
 
 ## 3. Préparer la clé USB
 
-Branchez la clé USB, puis suivez **une seule** des méthodes ci-dessous.
+Branchez la clé USB, puis suivez **une seule** des méthodes ci-dessous. Elles sont toutes gratuites.
 
-### Sous Windows : Rufus (recommandé)
+### Sous Windows 10 ou 11 : IXIN OS Setup (le plus simple)
 
-1. Téléchargez **Rufus** sur **[rufus.ie](https://rufus.ie)** (« Rufus 4.x Portable » suffit : rien à installer)
-   et lancez-le. Répondez **Oui** aux questions de Windows.
-2. **Périphérique** : choisissez votre clé USB. Vérifiez bien son nom et sa taille : c'est elle qui sera effacée.
-3. **Type de démarrage** : cliquez sur **SÉLECTION** et choisissez le fichier `ixin-os-….iso`.
-4. **Schéma de partition** : **GPT** pour un PC récent (2012 et plus). Pour un vieux PC qui démarre en
-   « BIOS » (« Legacy »), choisissez **MBR**. Laissez le reste tel quel.
-5. Cliquez sur **DÉMARRER**.
-6. Rufus demande sous quelle forme écrire l'image : choisissez **« Écrire en mode Image DD »** puis **OK**.
-   *(C'est important : l'autre mode ne fonctionne pas avec IXIN OS, dont un fichier dépasse 4 Go.)*
-7. Confirmez que la clé sera effacée (**OK**) et attendez « **PRÊT** » (5 à 15 minutes). Fermez Rufus.
+1. Téléchargez **[IXIN-OS-Setup.exe](https://github.com/hashcat-max/IXIN-GROUP/releases/latest/download/IXIN-OS-Setup.exe)** et
+   ouvrez-le. « Windows a protégé votre ordinateur » ? **Informations complémentaires** → **Exécuter quand même**.
+2. Cliquez sur **« Créer une clé USB »**.
+3. Choisissez votre clé (vérifiez son nom et sa taille), puis **« Effacer la clé et y mettre IXIN OS »**.
+4. Attendez 15 à 40 minutes : IXIN OS est téléchargé, copié, puis la clé est relue pour vérifier qu'elle est bonne.
 
-> Windows peut ensuite dire que la clé « doit être formatée » ou ne plus afficher sa taille réelle :
-> c'est normal, **ne la formatez pas**. Elle redeviendra une clé ordinaire quand vous la reformaterez
-> plus tard, une fois IXIN OS installé.
+<img src="screenshots/ixin-os-setup-cle-usb.png" alt="IXIN OS Setup : choix de la clé USB" width="520">
 
-### Sous Windows, macOS ou Linux : balenaEtcher (le plus simple)
+Si Windows propose de « **formater** » la clé, pendant ou après : **Annuler**. C'est normal, Windows ne sait pas lire
+une clé IXIN OS.
 
-1. Téléchargez **balenaEtcher** sur **[etcher.balena.io](https://etcher.balena.io)** et lancez-le.
-2. **Flash from file** → choisissez `ixin-os-….iso`.
-3. **Select target** → cochez votre clé USB (vérifiez son nom et sa taille).
-4. **Flash!** → donnez votre mot de passe si l'ordinateur le demande, puis attendez « Flash Complete ».
+### Sous macOS ou Linux : une commande
 
-### Pour les habitués : Ventoy, ou la ligne de commande
+Ouvrez le **Terminal** et collez :
 
-- **[Ventoy](https://www.ventoy.net)** : installez Ventoy sur la clé une fois, puis copiez simplement le
-  fichier `.iso` dessus (plusieurs systèmes sur la même clé). Au démarrage, choisissez l'ISO, puis
-  « Boot in normal mode ».
-- **Linux** : `sudo dd if=ixin-os-….iso of=/dev/sdX bs=4M status=progress oflag=sync`
-  (`/dev/sdX` = la clé entière, vérifiée avec `lsblk` ; une erreur de lettre efface un autre disque).
+```
+curl -fsSLO https://hashcat-max.github.io/IXIN-GROUP/site/ixin-os-cle-usb.sh && bash ixin-os-cle-usb.sh
+```
+
+Le programme télécharge IXIN OS, montre les clés USB branchées, demande laquelle utiliser et la vérifie ensuite. Votre
+mot de passe est demandé pour écrire sur la clé (il ne s'affiche pas pendant que vous le tapez).
+
+### Avec un autre logiciel (il faut l'ISO de l'étape 2)
+
+- **[balenaEtcher](https://etcher.balena.io)** (Windows, macOS, Linux) : **Flash from file** → l'ISO ; **Select target** → la
+  clé ; **Flash!**
+- **[Rufus](https://rufus.ie)** (Windows) : **Périphérique** → la clé ; **SÉLECTION** → l'ISO ; **DÉMARRER** ; puis choisissez
+  **« Écrire en mode Image DD »** (l'autre mode ne fonctionne pas : un fichier dépasse 4 Go).
+- **[Ventoy](https://www.ventoy.net)** : copiez simplement l'ISO sur une clé Ventoy ; au démarrage, « Boot in normal mode ».
+
+> Pour que la clé redevienne une clé ordinaire, une fois IXIN OS installé : voir la fin de l'étape 7.
 
 ---
 
@@ -178,7 +170,7 @@ Un menu IXIN s'affiche pendant 10 secondes :
 | Choix | Quand l'utiliser |
 |---|---|
 | **IXIN OS - Live / Installation** | Le choix normal (sélectionné tout seul). |
-| **IXIN OS - Live chargé en RAM** | Plus rapide, et la clé peut être retirée ensuite (8 Go de RAM ou plus). |
+| **IXIN OS - Live chargé en RAM** | Plus rapide, et la clé peut être retirée ensuite (**12 Go** de RAM ou plus). |
 | **IXIN OS - Mode compatibilité graphique** | Si l'écran reste **noir** ou se brouille avec le choix normal. |
 | **Test de la mémoire** | Si le PC plante sans raison : vérifie la RAM. |
 
@@ -205,6 +197,9 @@ Double-cliquez sur **« Installer IXIN OS »** (sur le bureau). Branchez le char
      vos fichiers si le PC est volé. **Notez-la** : sans elle, vos données sont perdues. Elle sera demandée à
      chaque démarrage.
 
+   *Tablette sans clavier : branchez un clavier USB, ou ne cochez pas « Chiffrer le système » (la phrase de passe se
+   tape avant que le clavier à l'écran soit disponible).*
+
    Avec « Remplacer une partition », les partitions de Windows (NTFS, BitLocker) ne peuvent pas être choisies
    par erreur. « Effacer le disque », lui, efface **tout**, Windows compris.
 5. **Utilisateurs** : votre nom, le nom d'utilisateur, le nom du PC et un **mot de passe**. **Suivant**.
@@ -227,30 +222,9 @@ Windows **Gestion des disques**), supprimez ses partitions et créez-en une nouv
 
 ---
 
-## 8. Dans une machine virtuelle (VirtualBox, VMware, Hyper-V…)
+## 8. Dans une machine virtuelle
 
-**Le plus simple, tout automatique :**
-- **Sous Windows 10 / 11** : IXIN OS Setup → « **Dans une fenêtre de Windows** » (voir le guide Windows).
-- **Sous Linux** (Ubuntu, Debian, Mint, Fedora, Arch, openSUSE…) : ouvrez un **terminal** et collez :
-
-  ```
-  curl -fsSLO https://hashcat-max.github.io/IXIN-GROUP/site/ixin-os-vm.sh && bash ixin-os-vm.sh
-  ```
-
-  Votre mot de passe est demandé une fois (installation de QEMU, le logiciel de machine virtuelle).
-  IXIN OS est ensuite téléchargé et vérifié, la machine virtuelle créée, et **IXIN OS** apparaît dans le menu
-  des applications. Rien n'est modifié sur le disque du PC. Pour tout retirer :
-  `bash ~/.local/share/ixin-os-vm/ixin-os-vm.sh --supprimer`. Pour la dernière version d'IXIN OS :
-  `… --mettre-a-jour`. Dans la fenêtre, **Ctrl + Alt + G** libère la souris et le clavier.
-
-**Avec votre propre logiciel de machine virtuelle :**
-
-- Type **Linux / Arch Linux (64-bit)**, **4 Go** de RAM au moins (8 conseillés), **2 processeurs** ou plus,
-  disque de **50 Go**.
-- **Activez l'EFI** (VirtualBox : Système → Carte mère → « Activer l'EFI » ; Hyper-V : génération 2 avec
-  Secure Boot **désactivé**). Le mode BIOS fonctionne aussi.
-- Mémoire vidéo au maximum ; accélération 3D facultative.
-- Démarrez sur le fichier `.iso` directement (pas besoin de clé USB) et suivez l'étape 6.
+Voir le guide [« IXIN OS dans une fenêtre »](INSTALLATION-MACHINE-VIRTUELLE.md) : Windows, Linux, VirtualBox, VMware, Hyper-V.
 
 ---
 

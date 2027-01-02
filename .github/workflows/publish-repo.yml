@@ -26,6 +26,8 @@ on:
       - "tools/prepare-site-feed.py"
       - "tools/ixin-os-vm.sh"
       - "tools/ixin-os-mobile.sh"
+      - "tools/ixin-os-cle-usb.sh"
+      - "tools/prepare-guides.py"
       - "docs/**"
       - ".github/workflows/publish-repo.yml"
   workflow_dispatch:
@@ -106,6 +108,15 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: python3 tools/prepare-site-feed.py "$RUNNER_TEMP/site"
+
+      - name: Page de téléchargement et guides d'installation
+        if: steps.key.outputs.skip != 'true'
+        run: |
+          # Les guides décrivent IXIN OS Setup 1.2 (clé USB, annulation) : publiés avec la première version qui le contient
+          grep -q 'ixin-os-cle-usb.sh' "$RUNNER_TEMP/site/site/release.json" || { echo "Guides : en attente de la prochaine version"; exit 0; }
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install -q markdown==3.11.5 pymdown-extensions==14.1
+          "$RUNNER_TEMP/venv/bin/python" tools/prepare-guides.py "$RUNNER_TEMP/site"
 
       - name: Publier sur la branche ixin-repo
         if: steps.key.outputs.skip != 'true'
