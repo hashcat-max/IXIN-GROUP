@@ -18,7 +18,7 @@ mkdir -p "$STAGE/share" "$OUT"
 
 # Miroirs MSYS2 parfois lents ou indisponibles : jusqu'à 5 essais
 for try in 1 2 3 4 5; do
-  pacman -S --noconfirm --needed mingw-w64-ucrt-x86_64-qemu mingw-w64-ucrt-x86_64-ntldd >/dev/null && break
+  pacman -S --noconfirm --needed mingw-w64-ucrt-x86_64-qemu binutils >/dev/null && break
   [ "$try" = 5 ] && { echo "Installation de QEMU impossible (miroirs MSYS2)" >&2; exit 1; }
   echo "Miroir MSYS2 en échec, nouvel essai dans $((try * 15)) s" >&2
   sleep $((try * 15))
@@ -30,13 +30,20 @@ for exe in qemu-system-x86_64.exe qemu-system-x86_64w.exe qemu-img.exe; do
   cp "$PREFIX/bin/$exe" "$STAGE/"
 done
 
-# Bibliothèques nécessaires (récursivement), hors bibliothèques de Windows
-for exe in "$STAGE"/*.exe; do
-  ntldd -R "$exe" | tr '\\' '/' | grep -i "$PREFIX/bin/" | sed -E 's/.*=> *([^ ]+).*/\1/'
-done | sort -u | while read -r dll; do
-  dll="$(cygpath -u "$dll")"
-  cp -n "$dll" "$STAGE/"
+# Bibliothèques nécessaires : lues dans les programmes puis, de proche en proche, dans les
+# bibliothèques elles-mêmes (celles de Windows ne sont pas dans $PREFIX/bin)
+todo=("$STAGE"/*.exe)
+while (( ${#todo[@]} )); do
+  next=()
+  while read -r dll; do
+    src="$(find "$PREFIX/bin" -maxdepth 1 -iname "$dll" | head -n 1)"
+    [ -n "$src" ] && [ ! -e "$STAGE/$(basename "$src")" ] || continue
+    cp "$src" "$STAGE/"
+    next+=("$STAGE/$(basename "$src")")
+  done < <(for f in "${todo[@]}"; do objdump -p "$f"; done | tr -d '\r' | sed -n 's/^[[:space:]]*DLL Name: *//p' | sort -u)
+  todo=(${next[@]+"${next[@]}"})
 done
+echo "$(ls "$STAGE"/*.dll | wc -l) bibliothèques"
 
 # Firmware UEFI (OVMF) et fichiers d'origine de QEMU utiles au PC virtuel
 for f in edk2-x86_64-code.fd edk2-i386-vars.fd bios-256k.bin efi-virtio.rom efi-e1000e.rom \
@@ -60,7 +67,7 @@ EOF
 echo "$version" > "$STAGE/VERSION"
 
 # Vérifications : le moteur démarre et connaît l'accélération de Windows
-"$STAGE/qemu-system-x86_64.exe" -version
+"$STAGE/qemu-system-x86_64.exe" -version || { echo "Le moteur ne démarre pas (code $?)" >&2; ls "$STAGE" >&2; exit 1; }
 "$STAGE/qemu-system-x86_64.exe" -accel help | tee "$STAGE/accel.txt"
 grep -qx whpx "$STAGE/accel.txt" || { echo "WHPX absent de ce QEMU" >&2; exit 1; }
 rm "$STAGE/accel.txt"

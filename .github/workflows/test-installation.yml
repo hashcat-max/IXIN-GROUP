@@ -70,9 +70,10 @@ jobs:
           sudo apt-get update -q
           sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends \
             qemu-system-x86 qemu-utils ovmf seabios ipxe-qemu imagemagick tesseract-ocr tesseract-ocr-fra zstd
-          # Firmware UEFI 32 bits : absent d'Ubuntu, pris dans le paquet d'Arch Linux
-          curl -fsSL --retry 5 https://archlinux.org/packages/extra/any/edk2-ovmf/download/ | sudo tar --zstd -xf - -C / usr/share/edk2/ia32
-          ls /usr/share/edk2/ia32
+          # Firmware UEFI 32 bits : absent d'Ubuntu et d'Arch, pris chez Debian
+          D=https://deb.debian.org/debian/pool/main/e/edk2
+          F=$(curl -fsSL --retry 5 "$D/" | grep -o 'ovmf-ia32_[^"<>]*_all\.deb' | sort -uV | tail -n 1)
+          curl -fsSL --retry 5 -o /tmp/ovmf-ia32.deb "$D/$F" && sudo dpkg --force-depends -i /tmp/ovmf-ia32.deb
           sudo mkdir -p /mnt/ixin && sudo chown "$USER" /mnt/ixin
           df -h / /mnt
       - name: ISO construite par ce workflow
