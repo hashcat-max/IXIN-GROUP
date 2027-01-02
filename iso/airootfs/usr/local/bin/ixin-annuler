@@ -1,0 +1,81 @@
+#!/usr/bin/env bash
+# IXIN OS — installation lancée depuis Windows (IXIN OS Setup) : annuler et revenir à Windows
+#
+#   ixin-annuler noter     au début de la session : note les partitions et chargeurs déjà présents
+#   ixin-annuler annuler   retire ce que l'installeur aurait commencé à créer, laisse à IXIN OS Setup la
+#                          demande d'annulation (il se rouvre tout seul sous Windows, supprime la partition
+#                          IXIN-SETUP et rend l'espace à Windows), puis redémarre sur Windows
+#
+# Ne touche jamais à une partition qui existait au démarrage de la session.
+set -u
+NOTE=/run/ixin-avant-installation
+log(){ echo "ixin-annuler : $*"; logger -t ixin-annuler "$*" 2>/dev/null || true; }
+[[ $EUID -eq 0 ]] || exec sudo "$0" "$@"
+grep -qwF 'ixin.setup=windows' /proc/cmdline || { echo "Réservé à l'installation lancée depuis Windows." >&2; exit 2; }
+
+parts() { lsblk -rnpo NAME,TYPE,START | awk '$2 == "part" && $3 != "" { print $1, $3 }' | sort; }
+ixin_entries() { efibootmgr 2>/dev/null | sed -nE 's/^Boot([0-9A-Fa-f]{4})\*? IXIN( OS)?(\t.*)?$/\1/p'; }
+
+# Monte la partition EFI qui contient le chargeur d'IXIN OS Setup
+mount_esp() {
+    local dev
+    ESP="$(mktemp -d)"
+    while read -r dev; do
+        mount -o rw "$dev" "$ESP" 2>/dev/null || continue
+        [[ -d "$ESP/EFI/IXIN-SETUP" ]] && return 0
+        umount "$ESP"
+    done < <(lsblk -rnpo NAME,PARTTYPE | awk 'tolower($2) == "c12a7328-f81f-11d2-ba4b-00a0c93ec93b" { print $1 }')
+    rmdir "$ESP"; ESP=""
+    return 1
+}
+
+case "${1:-}" in
+noter)
+    [[ -e $NOTE ]] && exit 0
+    { parts | sed 's/^/partition /'; ixin_entries | sed 's/^/entree /'; } > "$NOTE"
+    ;;
+annuler)
+    pkill -x calamares && sleep 2
+    # 1. Partitions créées par une installation interrompue : seulement sur le disque qui contient
+    #    IXIN-SETUP (jamais une clé USB branchée entre-temps), et jamais celles notées au départ
+    setup="$(blkid -c /dev/null -t LABEL=IXIN-SETUP -o device 2>/dev/null | head -n 1)"
+    setup_disk=""
+    [[ -b "$setup" ]] && setup_disk="/dev/$(lsblk -no PKNAME "$setup" | head -n 1)"
+    if [[ -s $NOTE && -b "$setup_disk" ]]; then
+        for m in $(findmnt -rno TARGET | grep '^/tmp/calamares-root' | sort -r); do umount -l "$m"; done
+        swapoff -a 2>/dev/null
+        for d in $(dmsetup ls --target crypt 2>/dev/null | awk '{ print $1 }'); do cryptsetup close "$d" 2>/dev/null; done
+        while read -r dev start; do
+            grep -qx "partition $dev $start" "$NOTE" && continue
+            disk="/dev/$(lsblk -no PKNAME "$dev" | head -n 1)"
+            [[ "$disk" == "$setup_disk" ]] || continue
+            num="$(cat "/sys/class/block/${dev##*/}/partition")"
+            # Le disque contient IXIN-SETUP (en cours d'utilisation) : la table est modifiée sans la relire
+            sfdisk -q --no-reread --force --delete "$disk" "$num" && log "partition $dev (créée par l'installation) supprimée"
+        done < <(parts)
+        for n in $(ixin_entries); do
+            grep -qx "entree $n" "$NOTE" && continue
+            efibootmgr -q -b "$n" -B && log "entrée de démarrage Boot$n retirée"
+            NEW_IXIN=1
+        done
+    fi
+    # 2. Demande lue par IXIN OS Setup au retour sous Windows
+    if mount_esp; then
+        [[ -n "${NEW_IXIN:-}" ]] && rm -rf "$ESP/EFI/IXIN"
+        env="$ESP/EFI/IXIN-SETUP/grubenv"
+        [[ -f $env ]] || grub-editenv "$env" create
+        grub-editenv "$env" set annuler=1 && log "annulation demandée à IXIN OS Setup"
+        sync; umount "$ESP"; rmdir "$ESP"
+    else
+        log "partition EFI d'IXIN OS Setup introuvable : relancez IXIN OS Setup sous Windows"
+    fi
+    # 3. Le PC ne démarre plus sur l'installation, et redémarre sur Windows
+    for n in $(efibootmgr | sed -nE 's/^Boot([0-9A-Fa-f]{4})\*? IXIN OS Setup.*/\1/p'); do efibootmgr -q -b "$n" -B; done
+    win="$(efibootmgr | sed -nE 's/^Boot([0-9A-Fa-f]{4})\*? Windows Boot Manager.*/\1/p' | head -n 1)"
+    [[ -n "$win" ]] && efibootmgr -q -n "$win"
+    sync
+    systemctl -i reboot
+    ;;
+*)
+    echo "usage : $0 noter|annuler" >&2; exit 2 ;;
+esac

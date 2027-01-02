@@ -36,6 +36,7 @@ PRESET
           /usr/share/applications/ixin-install.desktop \
           /etc/xdg/autostart/ixin-setup-windows.desktop \
           /usr/local/bin/ixin-setup-windows \
+          /usr/local/bin/ixin-annuler \
           /usr/local/bin/livecd-sound
     rm -rf /usr/local/share/livecd-sound
     # Services de VM inutiles sur une machine physique

@@ -191,6 +191,10 @@ namespace IxinSetup
                     string optionsText = File.Exists(optionsFile) ? File.ReadAllText(optionsFile) : "";
                     string partuuid = (expectedGuid ?? "?").Trim('{', '}').ToLowerInvariant();
                     Expect(optionsText.Contains("ixin.esp=" + partuuid), "options.cfg désigne cette partition EFI (ixin.esp=" + partuuid + ")");
+                    string env = espLetter + @":\EFI\IXIN-SETUP\" + BootEntry.EnvFile;
+                    Expect(new FileInfo(env).Length == 1024 && !BootEntry.CancelRequested(espLetter), "bloc d'environnement du menu : aucune annulation demandée");
+                    File.WriteAllText(env, "# GRUB Environment Block\nannuler=1\n".PadRight(1024, '#'));
+                    Expect(BootEntry.CancelRequested(espLetter), "annulation demandée depuis l'installation reconnue");
                     if (layout != EspLayout.None)
                         Expect(File.Exists(espLetter + @":\EFI\Microsoft\Boot\bootmgfw.efi"), "chargeur de Windows intact");
                 }

@@ -5,6 +5,7 @@ Affiché au démarrage de la session live lorsque le noyau a reçu « ixin.setup
 (menu de démarrage installé par IXIN OS Setup). Explique l'unique choix à faire dans
 l'installeur et le lance. Sans ce paramètre, le programme ne fait rien.
 """
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -57,13 +58,25 @@ QPushButton#primary { background: qlineargradient(x1:0,y1:0,x2:1,y2:0, stop:0 #1
 """
 
 
+def installed():
+    """Vrai si l'installeur est allé au bout (entrée « IXIN » du firmware ajoutée depuis le démarrage)."""
+    try:
+        before = Path("/run/ixin-avant-installation").read_text()
+        out = subprocess.run(["sudo", "efibootmgr"], capture_output=True, text=True).stdout
+    except OSError:
+        return False
+    found = re.findall(r"^Boot([0-9A-Fa-f]{4})\*? IXIN(?: OS)?(?:\t.*)?$", out, re.M)
+    return any(f"entree {n}\n" not in before for n in found)
+
+
 def main():
     if not from_windows():
         return 0
+    subprocess.run(["sudo", "/usr/local/bin/ixin-annuler", "noter"])
     from PyQt6.QtCore import Qt
     from PyQt6.QtGui import QIcon, QPixmap
-    from PyQt6.QtWidgets import (QApplication, QDialog, QFrame, QHBoxLayout, QLabel, QPushButton,
-                                 QVBoxLayout)
+    from PyQt6.QtWidgets import (QApplication, QDialog, QFrame, QHBoxLayout, QLabel, QMessageBox,
+                                 QPushButton, QVBoxLayout)
 
     app = QApplication(sys.argv)
     app.setDesktopFileName("ixin-install")
@@ -122,7 +135,22 @@ def main():
     expert.setWordWrap(True)
     lay.addWidget(expert)
 
+    def cancel():
+        box = QMessageBox(QMessageBox.Icon.Question, "Annuler l'installation",
+                          "Annuler l'installation d'IXIN OS et revenir à Windows ?", parent=dlg)
+        box.setInformativeText("Le PC redémarre sur Windows. IXIN OS Setup s'y ouvre tout seul, supprime la partition "
+                               "d'installation et rend l'espace à Windows : tout redevient comme avant.")
+        yes = box.addButton("Annuler et revenir à Windows", QMessageBox.ButtonRole.AcceptRole)
+        box.addButton("Continuer l'installation", QMessageBox.ButtonRole.RejectRole)
+        box.exec()
+        if box.clickedButton() is yes:
+            subprocess.Popen(["sudo", "/usr/local/bin/ixin-annuler", "annuler"], start_new_session=True)
+            dlg.setEnabled(False)
+
     buttons = QHBoxLayout()
+    undo = QPushButton("Annuler et revenir à Windows")
+    undo.clicked.connect(cancel)
+    buttons.addWidget(undo)
     later = QPushButton("Découvrir IXIN OS d'abord")
     later.clicked.connect(dlg.reject)
     start = QPushButton("Lancer l'installation")
@@ -134,12 +162,18 @@ def main():
     buttons.addWidget(start)
     lay.addLayout(buttons)
 
-    dlg.show()
-    dlg.raise_()
-    dlg.activateWindow()
-    if dlg.exec() == QDialog.DialogCode.Accepted:
-        subprocess.Popen(["/usr/local/bin/ixin-install"], start_new_session=True)
-    return 0
+    while True:
+        dlg.show()
+        dlg.raise_()
+        dlg.activateWindow()
+        if dlg.exec() == QDialog.DialogCode.Accepted:
+            # Installeur fermé sans avoir installé IXIN OS : cette fenêtre revient (réessayer ou annuler)
+            subprocess.run(["/usr/local/bin/ixin-install"])
+            if installed():
+                return 0
+        else:
+            # Découverte du système : rouvrir cette fenêtre depuis l'icône « Installer IXIN OS »
+            return 0
 
 
 if __name__ == "__main__":

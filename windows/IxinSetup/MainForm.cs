@@ -233,6 +233,13 @@ namespace IxinSetup
                 ShowVmChecks();
                 return;
             }
+            if (state != null && state.Completed && ixinEntries.Count == 0 &&
+                await Task.Run(() => Installer.CancelRequested(state)))
+            {
+                Log.Info("Annulation demandée depuis l'installation d'IXIN OS");
+                await RunUndo(ask: false);
+                return;
+            }
             if (afterRestart)
             {
                 // Rouvert automatiquement à l'ouverture de session : rien à dire si IXIN OS est installé
@@ -838,7 +845,7 @@ namespace IxinSetup
                 col.Controls.Add(Theme.Label("Le PC va redémarrer sur l'installation d'IXIN OS (une seule fois : ensuite, Windows reste le choix par défaut)."));
                 col.Controls.Add(Theme.Label("Dans le menu qui s'affiche, choisissez « Installer IXIN OS (à côté de Windows) ». À l'étape « Partitions » " +
                                              "de l'installation, choisissez « Remplacer une partition » puis cliquez sur la zone « Espace libre ».", null, Theme.Muted));
-                col.Controls.Add(Theme.Label("Le même menu propose « Revenir à Windows » si vous changez d'avis. Si le PC revient sur Windows " +
+                col.Controls.Add(Theme.Label("Le même menu propose « Annuler l'installation et revenir à Windows » si vous changez d'avis. Si le PC revient sur Windows " +
                                              "sans afficher ce menu, IXIN OS Setup se rouvre tout seul et vous guide.", Theme.Small, Theme.Muted));
                 ShowPage(col,
                     Action("Redémarrer et installer IXIN OS", () => Restart(false), primary: true),
@@ -930,6 +937,8 @@ namespace IxinSetup
                   "Cliquez sur « Réessayer » : IXIN OS Setup place cette fois l'installation en tête du démarrage du PC."));
             col.Controls.Add(Theme.Label("Ou choisissez-la vous-même : redémarrez, appuyez plusieurs fois sur la touche du menu de démarrage " +
                                          "dès l'allumage, puis choisissez « IXIN OS Setup ». " + keyText, null, retried ? Theme.Text : Theme.Muted));
+            col.Controls.Add(Theme.Label("Vous avez changé d'avis ? « Annuler la préparation » supprime la partition d'installation et rend " +
+                                         "l'espace à Windows.", Theme.Small, Theme.Text));
             col.Controls.Add(Theme.Label("Tant que l'installation est en tête, le PC affiche à chaque démarrage le menu d'IXIN OS Setup, " +
                                          "qui propose aussi « Revenir à Windows ». « Annuler la préparation » remet tout comme avant.",
                                          Theme.Small, Theme.Muted));
@@ -1340,9 +1349,9 @@ namespace IxinSetup
                 Action("Quitter", Close));
         }
 
-        private async Task RunUndo()
+        private async Task RunUndo(bool ask = true)
         {
-            if (MessageBox.Show("Supprimer la préparation de l'installation d'IXIN OS et rendre l'espace à Windows ?",
+            if (ask && MessageBox.Show("Supprimer la préparation de l'installation d'IXIN OS et rendre l'espace à Windows ?",
                     "IXIN OS Setup", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
             var busy = Busy("Annulation de la préparation…", "Suppression de ce qu'IXIN OS Setup a ajouté.");
             ShowPage(busy);
@@ -1355,7 +1364,7 @@ namespace IxinSetup
                     Followup.Disarm();
                 });
                 state = null;
-                ShowMessage("Préparation annulée", "Windows est dans son état d'origine : l'espace a été rendu et le menu de démarrage retiré.");
+                ShowMessage("Installation annulée", "Windows est dans son état d'origine : l'espace a été rendu et le menu de démarrage retiré.");
             }
             catch (Exception ex)
             {

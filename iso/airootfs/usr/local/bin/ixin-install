@@ -1,5 +1,9 @@
 #!/usr/bin/env bash
 # Lance l'installeur graphique IXIN OS (Calamares)
+# Depuis Windows : la fenêtre d'accueil (installer, ou annuler et revenir à Windows) s'affiche d'abord
+if [[ $EUID -ne 0 && "$(ps -o args= "$PPID")" != *ixin-setup-windows* ]] && grep -qwF 'ixin.setup=windows' /proc/cmdline; then
+    exec /usr/local/bin/ixin-setup-windows
+fi
 if [[ $EUID -ne 0 ]]; then
     exec sudo -E "$0" "$@"
 fi
@@ -10,6 +14,10 @@ if grep -qwF 'ixin.setup=windows' /proc/cmdline; then
     sed -i 's/^initialPartitioningChoice:.*/initialPartitioningChoice: replace/' /etc/calamares/modules/partition.conf
     sed -i 's/^installEFIFallback:.*/installEFIFallback: false/' /etc/calamares/modules/bootloader.conf
 fi
+# « Live chargé en RAM » : le système a été copié en mémoire et la clé USB n'est plus montée
+for sfs in /run/archiso/bootmnt/ixin/x86_64/airootfs.sfs /run/archiso/copytoram/airootfs.sfs; do
+    [[ -f $sfs ]] && { sed -i "s|source: .*|source: \"$sfs\"|" /etc/calamares/modules/unpackfs.conf; break; }
+done
 export QT_QPA_PLATFORM="${QT_QPA_PLATFORM:-wayland;xcb}"
 export QT_QPA_PLATFORMTHEME="${QT_QPA_PLATFORMTHEME:-kde}"
 exec calamares "$@"

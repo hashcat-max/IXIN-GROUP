@@ -399,6 +399,29 @@ namespace IxinSetup
             };
         }
 
+        /// <summary>Annulation demandée depuis le menu de démarrage ou l'installation d'IXIN OS.</summary>
+        public static bool CancelRequested(SetupState st, bool testMode = false, string testEspLetter = null)
+        {
+            try
+            {
+                var esp = MountUsedEsp(st, testMode, testEspLetter);
+                if (esp == null) return false;
+                try
+                {
+                    return BootEntry.CancelRequested(esp.Letter);
+                }
+                finally
+                {
+                    if (esp.Mounted) BootEntry.Unmount(esp.Letter);
+                }
+            }
+            catch (Exception ex) when (ex is SetupException || ex is IOException || ex is UnauthorizedAccessException)
+            {
+                Log.Warn("Demande d'annulation illisible : " + ex.Message);
+                return false;
+            }
+        }
+
         /// <summary>Retire le chargeur d'IXIN OS Setup de la partition EFI où il a été copié.</summary>
         private static void RemoveLoader(SetupState st, bool testMode, string testEspLetter)
         {

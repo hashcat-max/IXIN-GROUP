@@ -20,6 +20,7 @@ namespace IxinSetup
         public const string EspDirectory = @"EFI\IXIN-SETUP";
         public const string LoaderPath = @"\EFI\IXIN-SETUP\grubx64.efi";
         public const string ShimPath = @"\EFI\IXIN-SETUP\shimx64.efi";   // Secure Boot : shim devant le chargeur
+        public const string EnvFile = "grubenv";           // annulation demandée depuis le menu ou l'installation
         public const string OptionsFile = "options.cfg";   // options de l'installation, lues par le menu de démarrage
         public const string IxinLoaderPath = @"\EFI\IXIN\grubx64.efi";   // IXIN OS installé (son menu GRUB)
         public const string IxinShimPath = @"\EFI\IXIN\shimx64.efi";     // IXIN OS installé, compatible Secure Boot
@@ -149,6 +150,8 @@ namespace IxinSetup
                 "Menu de démarrage de l'installation d'IXIN OS, ajouté par IXIN OS Setup.\r\n" +
                 "Il est supprimé automatiquement après l'installation, ou par « Annuler la préparation »\r\n" +
                 "dans IXIN OS Setup.\r\n", Encoding.UTF8);
+            // Bloc d'environnement de GRUB : taille fixe (1024 octets), réécrit sur place par le menu de démarrage
+            File.WriteAllText(Path.Combine(dir, EnvFile), "# GRUB Environment Block\n".PadRight(1024, '#'), new UTF8Encoding(false));
             if (options != null)
                 File.WriteAllText(Path.Combine(dir, OptionsFile), options, new UTF8Encoding(false));   // sans BOM : lu par GRUB
             using (var sha = SHA256.Create())
@@ -157,6 +160,13 @@ namespace IxinSetup
                     throw new SetupException("La copie du chargeur de démarrage dans la partition EFI est incorrecte.");
             }
             Log.Info("Chargeur installé dans la partition EFI : " + dir);
+        }
+
+        /// <summary>« Annuler » choisi dans le menu de démarrage ou dans l'installation d'IXIN OS.</summary>
+        public static bool CancelRequested(string espLetter)
+        {
+            string file = espLetter + @":\" + EspDirectory + @"\" + EnvFile;
+            return File.Exists(file) && File.ReadAllText(file).Split('\n').Contains("annuler=1");
         }
 
         public static void RemoveLoader(string espLetter)

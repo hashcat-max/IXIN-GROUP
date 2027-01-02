@@ -26,4 +26,5 @@ file_permissions=(
   ["/usr/local/bin/ixin-postinstall"]="0:0:755"
   ["/usr/local/bin/ixin-install"]="0:0:755"
   ["/usr/local/bin/ixin-setup-windows"]="0:0:755"
+  ["/usr/local/bin/ixin-annuler"]="0:0:755"
 )
