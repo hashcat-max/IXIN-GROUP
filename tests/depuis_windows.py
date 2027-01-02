@@ -188,7 +188,7 @@ class Pc(Machine):
             bad.append("ixin-windows : " + out)
         if bad:
             raise Echec("vérifications en échec : " + ", ".join(bad))
-        self.agent("guest-exec", path="/bin/sh", arg=["-c", "/usr/lib/ixin/ixin-boot-windows"])
+        self.agent("guest-exec", path="/bin/sh", arg=["-c", "/usr/lib/ixin/ixin-boot-windows && systemctl reboot"])
         self.windows(180)
         self.inspect("installation", "true")
 
