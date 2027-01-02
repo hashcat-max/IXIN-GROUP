@@ -9,6 +9,9 @@ on:
       cas:
         description: "Cas à essayer (vide : tous ; sinon noms séparés par des espaces)"
         default: ""
+      execution:
+        description: "Numéro d'une exécution de « Construire l'ISO » : essaie son ISO (vide : dernière version publiée)"
+        default: ""
   workflow_call:
     inputs:
       artefact:
@@ -20,11 +23,12 @@ on:
         default: ""
   push:
     paths:
-      - tests/installation.py
+      - tests/**
       - .github/workflows/test-installation.yml
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   cas:
@@ -35,6 +39,7 @@ jobs:
       - id: l
         env:
           CAS: ${{ inputs.cas }}
+          NOUVELLE: ${{ inputs.artefact || inputs.execution }}
         run: |
           python3 - <<'PY' >> "$GITHUB_OUTPUT"
           import json, os
@@ -48,6 +53,9 @@ jobs:
             {"nom": "uefi-virtio-ram", "options": "--firmware uefi --disque virtio --essai ram --memoire 12288"},
             {"nom": "bios-petite-memoire", "options": "--firmware bios --essai live --memoire 2048 --processeurs 2"},
           ]
+          # Parcours « sans clé USB » : avec l'ISO en construction (le chargeur et l'ISO vont ensemble)
+          if os.environ["NOUVELLE"]:
+              tous += [{"nom": "depuis-windows-" + e, "windows": e} for e in ("menu", "bureau", "complet")]
           voulus = os.environ["CAS"].split()
           print("liste=" + json.dumps([c for c in tous if not voulus or c["nom"] in voulus]))
           PY
@@ -77,13 +85,15 @@ jobs:
           sudo mkdir -p /mnt/ixin && sudo chown "$USER" /mnt/ixin
           df -h / /mnt
       - name: ISO construite par ce workflow
-        if: inputs.artefact != ''
+        if: inputs.artefact != '' || inputs.execution != ''
         uses: actions/download-artifact@v4
         with:
-          name: ${{ inputs.artefact }}
+          name: ${{ inputs.artefact || 'iso' }}
           path: /mnt/ixin/iso
+          run-id: ${{ inputs.execution || github.run_id }}
+          github-token: ${{ github.token }}
       - name: ISO de la dernière version publiée
-        if: inputs.artefact == ''
+        if: inputs.artefact == '' && inputs.execution == ''
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -92,7 +102,24 @@ jobs:
           ISO=$(basename *.iso.sha256 .sha256)
           for p in "$ISO".part*; do cat "$p" >> "$ISO"; rm "$p"; done
           sha256sum -c *.iso.sha256
+      - name: Chargeur d'IXIN OS Setup et faux Windows
+        if: matrix.cas.windows
+        run: |
+          docker run --rm -v "$GITHUB_WORKSPACE":/src archlinux:latest bash -c '
+            set -e
+            pacman-key --init >/dev/null 2>&1 && pacman-key --populate archlinux >/dev/null 2>&1
+            pacman -Sy --noconfirm --needed grub >/dev/null
+            /src/tools/build-windows-boot.sh /src/build/windows-boot
+            printf "clear\necho FAUX WINDOWS\necho FAUX WINDOWS\nsleep 3600\n" > /tmp/w.cfg
+            grub-mkstandalone -O x86_64-efi --modules="echo sleep normal" --locales="" --themes="" --fonts="" \
+              -o /src/build/faux-windows.efi boot/grub/grub.cfg=/tmp/w.cfg'
+      - name: Essai « sans clé USB » sur un PC Windows simulé
+        if: matrix.cas.windows
+        run: |
+          python3 tests/depuis_windows.py --iso /mnt/ixin/iso/ixin-os-*.iso --chargeur build/windows-boot/grubx64.efi \
+            --windows build/faux-windows.efi --essai ${{ matrix.cas.windows }} --sortie "$RUNNER_TEMP/resultat" --travail /mnt/ixin/travail
       - name: Essai
+        if: ${{ !matrix.cas.windows }}
         run: |
           python3 tests/installation.py --iso /mnt/ixin/iso/ixin-os-*.iso --sortie "$RUNNER_TEMP/resultat" \
             --travail /mnt/ixin/travail ${{ matrix.cas.options }}

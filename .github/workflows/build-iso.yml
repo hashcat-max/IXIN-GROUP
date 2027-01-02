@@ -79,6 +79,9 @@ jobs:
     # Installation complète sur huit types de PC : rien n'est publié si un seul échoue
     needs: iso
     if: ${{ !inputs.sans_essais }}
+    permissions:
+      contents: read
+      actions: read
     uses: ./.github/workflows/test-installation.yml
     with:
       artefact: iso

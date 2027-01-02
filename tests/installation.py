@@ -76,7 +76,8 @@ class Machine:
                                 "-drive", f"if=pflash,format=raw,file={self.vars}"]
         raise Echec("firmware UEFI introuvable (paquets ovmf / ovmf-ia32)")
 
-    def start(self, media=True):
+    def start(self, media=True, order=True):
+        """order=False : ordre de démarrage du firmware virtuel respecté (entrées ajoutées par le système)."""
         a = self.a
         if not os.path.exists(self.disk):
             subprocess.run(["qemu-img", "create", "-q", "-f", "qcow2", self.disk, "64G"], check=True)
@@ -109,12 +110,12 @@ class Machine:
             cmd += ["-device", "virtio-scsi-pci"]
         if a.disque == "emmc":
             cmd += ["-device", "sdhci-pci"]
-        boot = "" if a.disque == "emmc" else ",bootindex=2"
+        boot = "" if a.disque == "emmc" or not order else ",bootindex=2"
         cmd += ["-drive", drive, "-device", dev + boot]
         if media:
             cmd += ["-drive", f"file={a.iso},if=none,id=cle,format=raw,media={'cdrom' if a.support == 'dvd' else 'disk'},readonly=on"]
             if a.support == "dvd":
-                cmd += ["-device", "ide-cd,bus=ide.1,drive=cle,bootindex=1"]
+                cmd += ["-device", "ide-cd,bus=ide.1,drive=cle" + (",bootindex=1" if order else "")]
             else:
                 cmd += ["-device", f"usb-storage,drive=cle,bootindex=1,removable=on,bus={'ehci' if old else 'usb'}.0"]
         self.log("PC virtuel : " + " ".join(cmd))
@@ -368,8 +369,10 @@ class Machine:
         self.click_text(r"^\W*su.{2,3}ant\W*$", 60, "Suivant")
         time.sleep(2)
 
-    def install(self):
-        self.click_text(r"installer ixin os sur ce pc", 120, "« Installer IXIN OS sur ce PC »")
+    def install(self, choice=None):
+        """choice : texte attendu à l'étape Partitions quand le choix est déjà fait (installation depuis Windows)."""
+        if choice is None:
+            self.click_text(r"installer ixin os sur ce pc", 120, "« Installer IXIN OS sur ce PC »")
         self.wait_sh("pgrep -x calamares", 60, "l'installeur ne se lance pas")
         self.wait_text(r"bienvenue dans|bienvenue", 90, "page d'accueil de l'installeur")
         self.wait_text(r"^\W*suivant\W*$", 120, "installeur prêt")
@@ -381,7 +384,10 @@ class Machine:
         self.wait_text(r"clavier", 60, "page Clavier")
         self.screen("installeur-clavier")
         self.next()
-        self.click_text(r"effacer le disque", 120, "« Effacer le disque »")
+        if choice is None:
+            self.click_text(r"effacer le disque", 120, "« Effacer le disque »")
+        else:
+            self.wait_text(choice, 120, "espace préparé présélectionné")
         time.sleep(3)
         if self.a.chiffrer:
             x, y, x0, _ = self.wait_text(r"chiffrer le systeme", 30, "case « Chiffrer le système »")
