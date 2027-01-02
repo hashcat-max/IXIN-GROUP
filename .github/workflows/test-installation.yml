@@ -1,0 +1,100 @@
+# Essais d'installation d'IXIN OS, du support d'installation au bureau du système installé, sur des
+# PC virtuels de types différents (UEFI 64 et 32 bits, BIOS, disques NVMe / SATA / IDE / eMMC…).
+# Lancé à la main sur la version publiée, et avant chaque publication sur l'ISO construite (build-iso.yml).
+name: Essais d'installation
+
+on:
+  workflow_dispatch:
+    inputs:
+      cas:
+        description: "Cas à essayer (vide : tous ; sinon noms séparés par des espaces)"
+        default: ""
+  workflow_call:
+    inputs:
+      artefact:
+        description: "Artefact contenant l'ISO (sinon : dernière version publiée)"
+        type: string
+        default: ""
+      cas:
+        type: string
+        default: ""
+  push:
+    paths:
+      - tests/installation.py
+      - .github/workflows/test-installation.yml
+
+permissions:
+  contents: read
+
+jobs:
+  cas:
+    runs-on: ubuntu-latest
+    outputs:
+      liste: ${{ steps.l.outputs.liste }}
+    steps:
+      - id: l
+        env:
+          CAS: ${{ inputs.cas }}
+        run: |
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import json, os
+          tous = [
+            {"nom": "uefi-nvme-chiffre-maj", "options": "--firmware uefi --disque nvme --chiffrer --mise-a-jour"},
+            {"nom": "uefi-sata-dvd", "options": "--firmware uefi --disque sata --support dvd"},
+            {"nom": "uefi-emmc", "options": "--firmware uefi --disque emmc --memoire 4096"},
+            {"nom": "uefi32-sata", "options": "--firmware uefi32 --disque sata"},
+            {"nom": "bios-sata-chiffre", "options": "--firmware bios --disque sata --chiffrer"},
+            {"nom": "bios-ancien-ide", "options": "--firmware bios --pc ancien --disque ide --memoire 4096 --processeurs 2"},
+            {"nom": "uefi-virtio-ram", "options": "--firmware uefi --disque virtio --essai ram --memoire 12288"},
+            {"nom": "bios-petite-memoire", "options": "--firmware bios --essai live --memoire 2048 --processeurs 2"},
+          ]
+          voulus = os.environ["CAS"].split()
+          print("liste=" + json.dumps([c for c in tous if not voulus or c["nom"] in voulus]))
+          PY
+
+  essai:
+    needs: cas
+    name: ${{ matrix.cas.nom }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        cas: ${{ fromJson(needs.cas.outputs.liste) }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Outils (QEMU, firmwares, lecture de l'écran)
+        run: |
+          sudo chmod 666 /dev/kvm
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          sudo apt-get update -q
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends \
+            qemu-system-x86 qemu-utils ovmf ovmf-ia32 seabios ipxe-qemu imagemagick tesseract-ocr tesseract-ocr-fra
+          sudo mkdir -p /mnt/ixin && sudo chown "$USER" /mnt/ixin
+          df -h / /mnt
+      - name: ISO construite par ce workflow
+        if: inputs.artefact != ''
+        uses: actions/download-artifact@v4
+        with:
+          name: ${{ inputs.artefact }}
+          path: /mnt/ixin/iso
+      - name: ISO de la dernière version publiée
+        if: inputs.artefact == ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p /mnt/ixin/iso && cd /mnt/ixin/iso
+          gh release download --repo "$GITHUB_REPOSITORY" --pattern '*.iso.part*' --pattern '*.iso.sha256'
+          ISO=$(basename *.iso.sha256 .sha256)
+          for p in "$ISO".part*; do cat "$p" >> "$ISO"; rm "$p"; done
+          sha256sum -c *.iso.sha256
+      - name: Essai
+        run: |
+          python3 tests/installation.py --iso /mnt/ixin/iso/ixin-os-*.iso --sortie "$RUNNER_TEMP/resultat" \
+            --travail /mnt/ixin/travail ${{ matrix.cas.options }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: essai-${{ matrix.cas.nom }}
+          path: ${{ runner.temp }}/resultat
+          retention-days: 14
