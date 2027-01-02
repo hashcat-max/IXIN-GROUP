@@ -31,7 +31,23 @@ Pour l'activer :
    `docs/site/nouveautes.json`, `docs/CONTEXTE-IXIN-OS.md` (§7), puis donner au projet du site
    os.ixin.online le prompt pour retirer « Secure Boot à désactiver ».
 
+## Domaine ixin.online — à réparer (constaté le 2 janvier 2027)
+
+`ixin.online` et `os.ixin.online` **n'existent plus sur Internet** (aucune réponse DNS pour le domaine entier, alors que
+`getixin.com` répond). Domaine expiré, suspendu ou jamais réactivé : à vérifier chez le vendeur du nom (registrar).
+Tant que ce n'est pas réglé, quelqu'un d'autre pourrait l'acheter. IXIN OS, IXIN OS Setup et les guides n'y renvoient plus :
+tout passe par <https://hashcat-max.github.io/IXIN-GROUP/> (GitHub Pages).
+
+## Limites connues, non résolues
+
+- Jamais essayé sur un vrai Chromebook, un vrai téléphone ni un vrai PC : seulement des machines virtuelles, un vrai
+  processeur ARM (serveur) et l'environnement Termux officiel. Premiers essais à demander à des volontaires.
+- Chromebook « remplacer ChromeOS » (MrChromebox) : guide écrit d'après la documentation officielle, non essayé.
+- IXIN OS Setup n'est pas signé (certificat payant) : Windows affiche un avertissement, et Smart App Control le bloque.
+- PC en mode BIOS / disque MBR : installation sans clé USB impossible (clé USB nécessaire).
+
 ## Autres
 
-- Raspberry Pi (version ARM séparée, sans les jeux Windows) : **seulement si confirmé**.
+- Raspberry Pi : IXIN OS Mobile devrait marcher sur Raspberry Pi OS 64 bits (même base Debian ARM), non essayé. Une vraie
+  version installable : **seulement si confirmé**.
 - Secrets Cloudflare pour reconstruire le site automatiquement (voir `docs/SITE.md`) : quand le site est prêt.
