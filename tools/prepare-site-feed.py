@@ -99,6 +99,12 @@ def main(site):
                      "github": f"https://github.com/{REPOSITORY}/blob/HEAD/docs/{name}"})
     # Lanceur « IXIN OS dans une fenêtre » pour Linux, à une adresse stable
     shutil.copy(os.path.join(ROOT, "tools", "ixin-os-vm.sh"), os.path.join(out, "ixin-os-vm.sh"))
+    # IXIN OS Mobile (Chromebook, Android) : le script et les images qu'il télécharge
+    shutil.copy(os.path.join(ROOT, "tools", "ixin-os-mobile.sh"), os.path.join(out, "ixin-os-mobile.sh"))
+    os.makedirs(os.path.join(out, "mobile"))
+    art = os.path.join(ROOT, "packages", "ixin-artwork", "rootfs", "usr", "share", "ixin")
+    shutil.copy(os.path.join(art, "wallpapers", "ixin-void.png"), os.path.join(out, "mobile", "fond.png"))
+    shutil.copy(os.path.join(art, "branding", "ixin-logo-128.png"), os.path.join(out, "mobile", "logo.png"))
     shots = os.path.join(ROOT, "docs", "screenshots")
     shutil.copytree(shots, os.path.join(out, "screenshots"))
 
@@ -127,6 +133,13 @@ def main(site):
                 "command": f"curl -fsSLO {PAGES}/site/ixin-os-vm.sh && bash ixin-os-vm.sh",
                 "for": "Linux (Ubuntu, Debian, Mint, Fedora, Arch, openSUSE…) : IXIN OS dans une fenêtre, "
                        "tout est installé et configuré automatiquement",
+            },
+            "mobile": {
+                "name": "ixin-os-mobile.sh",
+                "url": f"{PAGES}/site/ixin-os-mobile.sh",
+                "command": f"curl -fsSLO {PAGES}/site/ixin-os-mobile.sh && bash ixin-os-mobile.sh",
+                "for": "Chromebook (Terminal Linux), tablette et téléphone Android (application Termux) : "
+                       "le bureau IXIN et ses applications, sans toucher au système de l'appareil",
             },
         },
         "requirements": {

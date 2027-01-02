@@ -1,0 +1,113 @@
+# IXIN OS Mobile (tools/ixin-os-mobile.sh) : Chromebook, tablette et téléphone Android.
+# Essai sur un vrai processeur ARM 64 bits : dans Debian (comme le Linux d'un Chromebook), et dans
+# Termux (l'environnement Android, image officielle du projet). Le bureau est ouvert et photographié.
+name: IXIN OS Mobile
+
+on:
+  push:
+    paths:
+      - tools/ixin-os-mobile.sh
+      - .github/workflows/mobile.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  chromebook:
+    name: Chromebook (Debian, ${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {arch: arm64, os: ubuntu-24.04-arm}
+          - {arch: amd64, os: ubuntu-latest}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Analyse du script
+        run: shellcheck -S warning tools/ixin-os-mobile.sh
+      - name: Installation et ouverture du bureau
+        run: |
+          mkdir -p images resultat && chmod 777 resultat
+          cp packages/ixin-artwork/rootfs/usr/share/ixin/wallpapers/ixin-void.png images/fond.png
+          cp packages/ixin-artwork/rootfs/usr/share/ixin/branding/ixin-logo-128.png images/logo.png
+          cat > essai.sh <<'SH'
+          set -e
+          # Comme le Linux d'un Chromebook : utilisateur ordinaire avec sudo sans mot de passe
+          apt-get update -q && apt-get install -y -q --no-install-recommends sudo ca-certificates curl xvfb imagemagick xdotool >/dev/null
+          useradd -m -s /bin/bash penguin && echo 'penguin ALL=(ALL) NOPASSWD: ALL' > /etc/sudoers.d/penguin
+          cp /src/tools/ixin-os-mobile.sh /home/penguin/
+          su penguin -c 'cd ~ && IXIN_IMAGES=/src/images bash ixin-os-mobile.sh --preparer' > /src/resultat/installation.txt 2>&1 || { tail -40 /src/resultat/installation.txt; exit 1; }
+          su penguin -c '
+            export DISPLAY=:1
+            Xvfb :1 -screen 0 1280x800x24 >/dev/null 2>&1 &
+            sleep 2
+            ixin-os-mobile --demarrer > /src/resultat/session.txt 2>&1 &
+            sleep 40
+            pgrep -x xfce4-panel && pgrep -x xfdesktop
+            import -window root /src/resultat/bureau.png
+            XS=$(ls /tmp/.X11-unix | grep -v "^X1$" | tail -n 1); export DISPLAY=:${XS#X}
+            (GDK_BACKEND=x11 firefox-esr --no-remote about:about >/src/resultat/firefox.txt 2>&1 &)
+            sleep 25
+            pgrep -f firefox-esr >/dev/null
+            DISPLAY=:1 import -window root /src/resultat/firefox.png
+          '
+          SH
+          docker run --rm --shm-size=1g -v "$PWD":/src debian:trixie bash /src/essai.sh
+          # Image noire ou vide : bureau non affiché
+          python3 - <<'PY'
+          import os
+          assert os.path.getsize("resultat/bureau.png") > 100000, "bureau non affiché"
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: chromebook-${{ matrix.arch }}
+          path: resultat
+
+  android:
+    name: Android (Termux, arm64)
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Installation dans Termux et ouverture du bureau
+        run: |
+          mkdir -p images resultat && chmod 777 resultat images
+          cp packages/ixin-artwork/rootfs/usr/share/ixin/wallpapers/ixin-void.png images/fond.png
+          cp packages/ixin-artwork/rootfs/usr/share/ixin/branding/ixin-logo-128.png images/logo.png
+          cat > essai.sh <<'SH'
+          set -e
+          cp /src/tools/ixin-os-mobile.sh ~/
+          IXIN_IMAGES=/src/images bash ~/ixin-os-mobile.sh --preparer
+          test -x "$PREFIX/bin/ixin-os"
+          # Sans Android, pas de Termux:X11 : un écran virtuel le remplace, la commande du bureau est la même
+          proot-distro login debian -- bash -c 'apt-get install -y -q --no-install-recommends xvfb imagemagick >/dev/null'
+          proot-distro login debian --user ixin --shared-tmp -- bash -c '
+            Xvfb :1 -screen 0 1280x800x24 >/dev/null 2>&1 &
+            sleep 3
+            env DISPLAY=:1 IXIN_TERMUX=1 /usr/local/bin/ixin-bureau > /tmp/session.txt 2>&1 &
+            sleep 60
+            DISPLAY=:1 import -window root /tmp/bureau.png
+            (DISPLAY=:1 GDK_BACKEND=x11 MOZ_DISABLE_CONTENT_SANDBOX=1 firefox-esr --no-remote about:about >/tmp/firefox.txt 2>&1 &)
+            sleep 45
+            DISPLAY=:1 import -window root /tmp/firefox.png
+            pkill Xvfb'
+          cp "$PREFIX"/tmp/{bureau.png,firefox.png,session.txt,firefox.txt} /src/resultat/
+          SH
+          chmod 755 essai.sh
+          docker run --rm --privileged --shm-size=1g -v "$PWD":/src termux/termux-docker:aarch64 bash /src/essai.sh 2>&1 | tee resultat/installation.txt | tail -60
+          exit "${PIPESTATUS[0]}"
+      - name: Le bureau s'affiche
+        run: |
+          python3 - <<'PY'
+          import os
+          assert os.path.getsize("resultat/bureau.png") > 100000, "bureau non affiché"
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: android-arm64
+          path: resultat

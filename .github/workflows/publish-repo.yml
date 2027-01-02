@@ -25,6 +25,7 @@ on:
       - "tools/build-packages.sh"
       - "tools/prepare-site-feed.py"
       - "tools/ixin-os-vm.sh"
+      - "tools/ixin-os-mobile.sh"
       - "docs/**"
       - ".github/workflows/publish-repo.yml"
   workflow_dispatch:
