@@ -63,11 +63,53 @@ namespace IxinSetup
             File.WriteAllBytes(iso, rnd);
             string isoSha = IsoSource.Sha256(iso, null, CancellationToken.None);
 
+            UsbTest(workDir, iso, isoSha);
+
             foreach (EspLayout layout in Enum.GetValues(typeof(EspLayout)))
                 Scenario(workDir, iso, isoSha, layout);
 
             Console.WriteLine(failures == 0 ? "AUTO-TEST RÉUSSI" : $"AUTO-TEST : {failures} échec(s)");
             return failures == 0 ? 0 : 1;
+        }
+
+        /// <summary>Création de la clé USB, sur un disque virtuel qui joue le rôle d'une clé déjà utilisée.</summary>
+        private static void UsbTest(string workDir, string iso, string isoSha)
+        {
+            Console.WriteLine();
+            Console.WriteLine("── clé USB d'installation");
+            string vhd = Path.Combine(workDir, "cle-test.vhdx");
+            string letter = BootEntry.FreeDriveLetter();
+            try
+            {
+                CreateEspDisk(vhd, letter);
+                int disk = DiskOfVhd(vhd);
+                var listed = Usb.List(1);
+                Expect(!listed.Any(d => d.Number == disk || d.Number == 0), "seules les clés USB sont proposées (ni disque interne, ni disque virtuel)");
+                long size = Ps.Long(Ps.One("param([int]$Disk) Get-Disk -Number $Disk", new Hashtable { ["Disk"] = disk }), "Size");
+                var steps = new Progress<string>(s => Console.WriteLine("  → " + s));
+                Usb.Write(disk, size, iso, isoSha, steps, null, CancellationToken.None);
+                Expect(true, "ISO copiée sur la clé, relue et vérifiée");
+                try
+                {
+                    Usb.Write(disk, size, iso, new string('0', 64), steps, null, CancellationToken.None);
+                    Expect(false, "clé défectueuse détectée");
+                }
+                catch (SetupException ex) { Expect(ex.Message.Contains("défectueuse"), "clé défectueuse détectée"); }
+                try
+                {
+                    Usb.Write(disk, size + 1, iso, isoSha, steps, null, CancellationToken.None);
+                    Expect(false, "clé remplacée entre-temps refusée");
+                }
+                catch (SetupException ex) { Expect(ex.Message.Contains("a changé"), "clé remplacée entre-temps refusée"); }
+            }
+            catch (Exception ex)
+            {
+                Expect(false, "clé USB : " + ex.Message);
+            }
+            finally
+            {
+                DetachTestDisk(vhd);
+            }
         }
 
         private static void Scenario(string workDir, string iso, string isoSha, EspLayout layout)

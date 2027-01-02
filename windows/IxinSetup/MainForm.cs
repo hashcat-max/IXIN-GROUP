@@ -275,6 +275,9 @@ namespace IxinSetup
             var checks = Plan.Checks(facts, state);
             foreach (var c in checks) col.Controls.Add(CheckRow(c));
             var blocking = checks.Where(c => c.Level == CheckLevel.Blocking).ToList();
+            if (blocking.Count > 0)
+                col.Controls.Add(Theme.Label("Ce PC ne convient pas à cette méthode ? IXIN OS s'installe aussi avec une clé USB : cliquez sur « Retour », " +
+                                             "puis « Créer une clé USB ».", Theme.Small, Theme.Accent));
             var buttons = new List<Button>();
             // Seul blocage : des fichiers système en fin de disque. Le bouton principal le règle.
             if (blocking.Count > 0 && blocking.All(c => c.UnmovableFiles))
@@ -875,7 +878,118 @@ namespace IxinSetup
             col.Controls.Add(Theme.Label(u.Title, Theme.Title, Theme.Warning));
             col.Controls.Add(Theme.Label(u.Text));
             col.Controls.Add(Theme.Label("Rien n'a été modifié sur ce PC.", Theme.Small, Theme.Muted));
-            ShowPage(col, Action("Quitter", Close), Action("Aide", () => Open(UsbHelpUrl)));
+            var buttons = new List<Button>();
+            // Windows 32 bits ou ARM : ce PC peut quand même préparer la clé (pour lui s'il est 64 bits, ou pour un autre)
+            if (Compat.WindowsBuild() >= 10240) buttons.Add(Action("Créer une clé USB d'installation", ShowUsb, primary: true));
+            buttons.Add(Action("Quitter", Close));
+            buttons.Add(Action("Aide", () => Open(UsbHelpUrl)));
+            ShowPage(col, buttons.ToArray());
+        }
+
+        // ── clé USB d'installation ─────────────────────────────────────────────
+
+        internal static List<UsbDisk> DemoUsb;   // captures d'écran
+
+        private async void ShowUsb()
+        {
+            ShowPage(Busy("Recherche des clés USB…", "Branchez la clé USB si ce n'est pas fait."));
+            List<UsbDisk> disks;
+            try
+            {
+                disks = DemoUsb ?? await Task.Run(() => Usb.List(6_000_000_000L));
+            }
+            catch (Exception ex)
+            {
+                Log.Error(ex.ToString());
+                ShowError(ex.Message);
+                return;
+            }
+            Action back = () => { if (Compat.Check() is Unsupported u) ShowUnsupported(u); else ShowModeChoice(); };
+            var col = Theme.Column();
+            col.Controls.Add(Theme.Label("Créer une clé USB d'installation", Theme.Title));
+            if (disks.Count == 0)
+            {
+                col.Controls.Add(Theme.Label("Aucune clé USB utilisable n'est branchée.", null, Theme.Warning));
+                col.Controls.Add(Theme.Label("Il faut une clé USB de 8 Go ou plus. Branchez-la directement sur le PC, puis cliquez sur « Chercher à nouveau ». " +
+                                             "Les disques externes de plus de 300 Go ne sont pas proposés, pour éviter d'effacer une sauvegarde par erreur."));
+                ShowPage(col, Action("Chercher à nouveau", ShowUsb, primary: true), Action("Retour", back), Action("Aide", () => Open(UsbHelpUrl)));
+                return;
+            }
+            col.Controls.Add(Theme.Label("Choisissez la clé USB. Tout ce qu'elle contient sera effacé : copiez d'abord ailleurs les fichiers à garder."));
+            var box = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 660, Margin = new Padding(0, 10, 0, 10) };
+            foreach (var d in disks) box.Items.Add(d);
+            if (disks.Count == 1) box.SelectedIndex = 0;
+            col.Controls.Add(box);
+            col.Controls.Add(Theme.Label("IXIN OS Setup télécharge ensuite IXIN OS (environ 5 Go), le copie sur la clé et la relit pour vérifier qu'elle est bonne. " +
+                                         "Comptez 15 à 40 minutes. Si Windows propose de « formater » la clé, cliquez sur Annuler.", Theme.Small, Theme.Muted));
+            var go = Action("Effacer la clé et y mettre IXIN OS", () => { }, primary: true, enabled: box.SelectedIndex >= 0);
+            box.SelectedIndexChanged += (s, e) => go.Enabled = box.SelectedIndex >= 0;
+            go.Click += async (s, e) =>
+            {
+                var d = (UsbDisk)box.SelectedItem;
+                if (MessageBox.Show($"Tout le contenu de cette clé va être effacé définitivement :\n\n{d}\n\nContinuer ?",
+                        "IXIN OS Setup", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) == DialogResult.Yes)
+                    await RunUsb(d);
+            };
+            ShowPage(col, go, Action("Chercher à nouveau", ShowUsb), Action("Retour", back), Action("Aide", () => Open(UsbHelpUrl)));
+        }
+
+        private async Task RunUsb(UsbDisk disk)
+        {
+            running = new CancellationTokenSource();
+            PrepareView view = null;
+            view = ShowPrepareView(() =>
+            {
+                running?.Cancel();
+                view.Step.Text = "Annulation en cours…";
+            });
+            var step = StepProgress(view);
+            var transfer = TransferProgress(view);
+            var ct = running.Token;
+            try
+            {
+                await Task.Run(() =>
+                {
+                    step.Report("Recherche de la dernière version d'IXIN OS…");
+                    var release = IsoSource.Latest(ct);
+                    step.Report($"Téléchargement d'IXIN OS ({release.Tag}, {Facts.Gb(release.IsoSize)})…");
+                    string iso = IsoSource.Download(release, transfer, ct);
+                    Usb.Write(disk.Number, disk.Size, iso, IsoSource.FetchChecksum(release, ct), step, transfer, ct);
+                });
+                running = null;
+                ShowUsbDone();
+            }
+            catch (OperationCanceledException)
+            {
+                running = null;
+                ShowMessage("Création annulée", "La clé USB n'est pas terminée. Ce qui est déjà téléchargé sera réutilisé la prochaine fois.");
+            }
+            catch (Exception ex)
+            {
+                running = null;
+                Log.Error(ex.ToString());
+                ShowError(ex.Message);
+            }
+        }
+
+        private void ShowUsbDone()
+        {
+            var col = Theme.Column();
+            col.Controls.Add(Theme.Label("La clé USB est prête ✔", Theme.Title, Theme.Accent));
+            col.Controls.Add(Theme.Label("1.  Laissez la clé branchée sur le PC où installer IXIN OS.\n" +
+                                         "2.  Redémarrez ce PC en appuyant plusieurs fois, dès l'allumage, sur la touche de son menu de démarrage :\n" +
+                                         "     F12 (Acer, Dell, Lenovo), F9 (HP), F8 ou Échap (ASUS), F11 (MSI, ASRock).\n" +
+                                         "3.  Choisissez la clé USB (« UEFI: … »), puis « IXIN OS - Live / Installation ».", null, Theme.Text));
+            col.Controls.Add(Theme.Label("Le PC refuse la clé (« Secure Boot violation ») ? Désactivez Secure Boot dans ses paramètres : le guide l'explique. " +
+                                         "Windows affiche la clé comme « à formater » : c'est normal, ne la formatez pas.", Theme.Small, Theme.Muted));
+            ShowPage(col,
+                Action("Ouvrir le guide pas à pas", () => Open(UsbHelpUrl), primary: true),
+                Action("Supprimer le téléchargement et quitter", () =>
+                {
+                    try { Directory.Delete(IsoSource.DownloadDirectory, true); }
+                    catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { Log.Warn(ex.Message); }
+                    Close();
+                }));
         }
 
         // ── retour sur Windows au lieu de l'installation ──────────────────────
@@ -961,10 +1075,13 @@ namespace IxinSetup
             col.Controls.Add(ModeCard("Dans une fenêtre de Windows (machine virtuelle)",
                 "Le plus simple pour essayer : rien n'est modifié sur le disque ni au démarrage du PC, pas de Secure Boot à désactiver. " +
                 "IXIN OS s'ouvre comme une application, depuis une icône du bureau. Plus lent, et sans les jeux exigeants.", ShowVmChecks, false));
+            col.Controls.Add(ModeCard("Créer une clé USB d'installation",
+                "Pour installer IXIN OS sur un autre PC, sur tout le disque, ou sur un vieux PC (BIOS). IXIN OS Setup télécharge IXIN OS, " +
+                "le copie sur la clé et la vérifie : aucun autre logiciel n'est nécessaire.", ShowUsb, false, "Créer une clé USB"));
             ShowPage(col, Action("Quitter", Close), Action("Aide", () => Open(HelpUrl)));
         }
 
-        private Control ModeCard(string title, string text, Action onClick, bool primary)
+        private Control ModeCard(string title, string text, Action onClick, bool primary, string button = null)
         {
             var card = new FlowLayoutPanel
             {
@@ -976,7 +1093,7 @@ namespace IxinSetup
             t.MaximumSize = d.MaximumSize = new Size(640, 0);
             card.Controls.Add(t);
             card.Controls.Add(d);
-            var go = Action(primary ? "Installer à côté de Windows" : "Utiliser IXIN OS dans une fenêtre", onClick, primary);
+            var go = Action(button ?? (primary ? "Installer à côté de Windows" : "Utiliser IXIN OS dans une fenêtre"), onClick, primary);
             go.Margin = new Padding(0, 4, 0, 0);
             card.Controls.Add(go);
             foreach (Control c in new Control[] { card, t, d }) c.Click += (s, e) => onClick();
@@ -1043,6 +1160,26 @@ namespace IxinSetup
             }
         }
 
+        private static IProgress<string> StepProgress(PrepareView view)
+        {
+            return new Progress<string>(m =>
+            {
+                view.Step.Text = m;
+                view.Log.AppendText(DateTime.Now.ToString("HH:mm:ss") + "  " + m + Environment.NewLine);
+            });
+        }
+
+        private static IProgress<Transfer> TransferProgress(PrepareView view)
+        {
+            return new Progress<Transfer>(t =>
+            {
+                view.Bar.Value = t.Total > 0 ? (int)Math.Min(1000, t.Done * 1000 / t.Total) : 0;
+                string speed = t.BytesPerSecond > 0 ? $" — {t.BytesPerSecond / 1048576:0.0} Mo/s" : "";
+                string eta = t.BytesPerSecond > 0 && t.Total > t.Done ? $" — encore environ {Duration((t.Total - t.Done) / t.BytesPerSecond)}" : "";
+                view.Detail.Text = $"{t.Stage} : {Facts.Gb(t.Done)} sur {Facts.Gb(t.Total)}{speed}{eta}";
+            });
+        }
+
         private async Task RunVmPrepare()
         {
             try { File.Delete(Vm.PendingFlag); } catch (IOException) { }
@@ -1053,21 +1190,8 @@ namespace IxinSetup
                 running?.Cancel();
                 view.Step.Text = "Annulation en cours…";
             });
-            Label stepLabel = view.Step, detail = view.Detail;
-            ProgressBar bar = view.Bar;
-            TextBox logBox = view.Log;
-            var step = new Progress<string>(m =>
-            {
-                stepLabel.Text = m;
-                logBox.AppendText(DateTime.Now.ToString("HH:mm:ss") + "  " + m + Environment.NewLine);
-            });
-            var transfer = new Progress<Transfer>(t =>
-            {
-                bar.Value = t.Total > 0 ? (int)Math.Min(1000, t.Done * 1000 / t.Total) : 0;
-                string speed = t.BytesPerSecond > 0 ? $" — {t.BytesPerSecond / 1048576:0.0} Mo/s" : "";
-                string eta = t.BytesPerSecond > 0 && t.Total > t.Done ? $" — encore environ {Duration((t.Total - t.Done) / t.BytesPerSecond)}" : "";
-                detail.Text = $"{t.Stage} : {Facts.Gb(t.Done)} sur {Facts.Gb(t.Total)}{speed}{eta}";
-            });
+            var step = StepProgress(view);
+            var transfer = TransferProgress(view);
             var ct = running.Token;
             try
             {
@@ -1314,6 +1438,12 @@ namespace IxinSetup
                     break;
                 case "choix":
                     ShowModeChoice();
+                    break;
+                case "cle-usb":
+                    ShowUsb();
+                    break;
+                case "cle-usb-prete":
+                    ShowUsbDone();
                     break;
                 case "vm-prete":
                     ShowVmReady(firstTime: true);

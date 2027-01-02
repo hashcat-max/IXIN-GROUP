@@ -36,6 +36,7 @@ namespace IxinSetup
             var returned = new SetupState { Completed = true, IxinSize = 120 * GiB, Created = "2026-10-15T21:42:00", RestartTries = 1 };
             var ixinEntry = new List<string> { "{8c2f41d0-12ab-11f1-b614-70a8a569ed22}" };
 
+            MainForm.DemoUsb = new List<UsbDisk> { new UsbDisk { Number = 2, Name = "SanDisk Ultra USB 3.0", Size = 31 * GiB, Letters = "E:" } };
             var pages = new[]
             {
                 new Shot("1-analyse", "analyse", Pc(), null, null),
@@ -56,6 +57,8 @@ namespace IxinSetup
                 new Shot("pc-incompatible", "incompatible", Pc(), null, null),
                 new Shot("0-choix", "choix", Pc(), null, null),
                 new Shot("7b-secure-boot-mok", "terminee-mok", Pc(), null, null),
+                new Shot("cle-usb", "cle-usb", Pc(), null, null),
+                new Shot("cle-usb-prete", "cle-usb-prete", Pc(), null, null),
                 new Shot("vm-verification", "vm-verification", Pc(), null, null),
                 new Shot("vm-prete", "vm-prete", Pc(), null, null),
             };
