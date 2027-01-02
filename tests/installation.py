@@ -190,8 +190,10 @@ class Machine:
             lines += [(" ".join(w[0] for w in ws), ws) for ws in found.values()]
         return lines
 
-    def find(self, pattern, lines=None):
-        """Centre du texte qui correspond à l'expression (sans accents, minuscules), ou None."""
+    def find(self, pattern, lines=None, low=False):
+        """Centre du texte qui correspond à l'expression (sans accents, minuscules), ou None.
+        low : le plus bas de l'écran (boutons), et non le premier trouvé (menu de gauche)."""
+        best = None
         for text, ws in (lines if lines is not None else self.words()):
             s = simple(text)
             m = re.search(pattern, s)
@@ -205,13 +207,17 @@ class Machine:
                 pos = end + 1
             x0, y0 = min(w[1] for w in hit), min(w[2] for w in hit)
             x1, y1 = max(w[1] + w[3] for w in hit), max(w[2] + w[4] for w in hit)
-            return (x0 + x1) // 2, (y0 + y1) // 2, x0, y0
-        return None
+            hit = (x0 + x1) // 2, (y0 + y1) // 2, x0, y0
+            if not low:
+                return hit
+            if best is None or hit[1] > best[1]:
+                best = hit
+        return best
 
-    def wait_text(self, pattern, seconds, what):
+    def wait_text(self, pattern, seconds, what, low=False):
         end = time.time() + seconds
         while time.time() < end:
-            hit = self.find(pattern)
+            hit = self.find(pattern, low=low)
             if hit:
                 return hit
             time.sleep(2)
@@ -240,8 +246,8 @@ class Machine:
                                              {"type": "abs", "data": {"axis": "y", "value": 16000}}])
         time.sleep(0.4)
 
-    def click_text(self, pattern, seconds, what):
-        x, y, *_ = self.wait_text(pattern, seconds, what)
+    def click_text(self, pattern, seconds, what, low=False):
+        x, y, *_ = self.wait_text(pattern, seconds, what, low)
         self.log(f"clic : {what}")
         self.click(x, y)
 
@@ -402,10 +408,10 @@ class Machine:
         time.sleep(1)
         self.screen("installeur-utilisateur")
         self.next()
-        self.wait_text(r"resume|recapitulatif", 60, "page Résumé")
+        self.wait_text(r"apercu de ce qui va", 60, "page Résumé")
         self.screen("installeur-resume")
-        self.click_text(r"^\W*installer\W*$", 60, "Installer")
-        self.click_text(r"installer maintenant", 30, "« Installer maintenant »")
+        self.click_text(r"^\W*\w?\W*installer\W*$", 60, "Installer", low=True)
+        self.click_text(r"installer maintenant", 30, "« Installer maintenant »", low=True)
         self.log("installation en cours")
         end = time.time() + 3600
         shot = time.time() + 120
